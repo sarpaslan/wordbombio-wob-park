@@ -1,0 +1,115 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1d1f33;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#park {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: block;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  outline: none;
+}
+
+#pad {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+#pad .move {
+  display: flex;
+  gap: 10px;
+}
+
+#pad button {
+  pointer-events: auto;
+  width: 76px;
+  height: 76px;
+  padding: 20px;
+  border: 4px solid #1d1f33;
+  border-radius: 4px;
+  background: rgba(255, 244, 216, 0.78);
+  box-shadow: inset 0 -5px 0 rgba(29, 31, 51, 0.25), 0 4px 0 #1d1f33;
+  touch-action: none;
+}
+
+#pad button.jump {
+  width: 92px;
+  height: 92px;
+  padding: 24px;
+  background: rgba(255, 211, 77, 0.85);
+}
+
+#pad button.on {
+  background: #ffd34d;
+  box-shadow: inset 0 3px 0 rgba(29, 31, 51, 0.25), 0 1px 0 #1d1f33;
+}
+
+#pad svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #1d1f33;
+  shape-rendering: crispEdges;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  #pad {
+    display: flex;
+  }
+}
+
+#hint {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -50%);
+  padding: 14px 22px;
+  border: 4px solid #1d1f33;
+  border-radius: 4px;
+  background: #ffd34d;
+  color: #1d1f33;
+  font: 800 20px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  box-shadow: 0 5px 0 #1d1f33;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+#hint.on {
+  opacity: 1;
+}
+
+#hint .paw {
+  width: 20px;
+  height: 20px;
+  background:
+    linear-gradient(#1d1f33, #1d1f33) 6px 9px / 8px 8px no-repeat,
+    linear-gradient(#1d1f33, #1d1f33) 2px 5px / 4px 4px no-repeat,
+    linear-gradient(#1d1f33, #1d1f33) 8px 1px / 4px 4px no-repeat,
+    linear-gradient(#1d1f33, #1d1f33) 14px 5px / 4px 4px no-repeat;
+}

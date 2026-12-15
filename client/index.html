@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Wob Park</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="park"></canvas>
+<div id="hint"><span class="paw"></span>Click to play</div>
+<div id="pad">
+  <div class="move">
+    <button type="button" data-b="left" aria-label="Left"><svg viewBox="0 0 7 7"><path d="M5 0h1v7H5V6H4V5H3V4H2V3h1V2h1V1h1z"/></svg></button>
+    <button type="button" data-b="right" aria-label="Right"><svg viewBox="0 0 7 7"><path d="M1 0h1v1h1v1h1v1h1v1H4v1H3v1H2v1H1z"/></svg></button>
+  </div>
+  <button type="button" data-b="jump" class="jump" aria-label="Jump"><svg viewBox="0 0 7 7"><path d="M3 0h1v1h1v1h1v1h1v1H5v3H2V4H0V3h1V2h1V1h1z"/></svg></button>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

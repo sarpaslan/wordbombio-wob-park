@@ -1,0 +1,26 @@
+{
+  "name": "wordbombio-wob-park",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A co-op pixel platformer for Word Bomb: up to 8 dogs stack, push and carry their way to the door",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --import tsx server.ts",
+    "dev": "node --env-file-if-exists=.env --import tsx server.ts --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "preview": "wordbomb preview client --host preview.js"
+  },
+  "dependencies": {
+    "@wordbombio/sdk": "^5.5.0",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.8.4",
+    "typescript": "^5.9.0"
+  }
+}
