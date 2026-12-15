@@ -11,7 +11,6 @@ const FILES = {
   plate_off: ["plate_off"],
   gate: ["gate"],
   spring: ["spring"],
-  treat: ["treat"],
   oops: ["oops"],
   tick: ["tick"],
   vote: ["vote"],
@@ -22,11 +21,11 @@ const FILES = {
 
 const GAIN = {
   jump: 0.089, land: 0.108, boop: 0.05, push: 0.034, thud: 0.138, key: 0.085, unlock: 0.092, enter: 0.065, plate_on: 0.079, plate_off: 0.081,
-  gate: 0.105, spring: 0.073, treat: 0.145, oops: 0.126, tick: 0.105, vote: 0.079, clear: 0.08, chapter: 0.082, finish: 0.079,
+  gate: 0.105, spring: 0.073, oops: 0.126, tick: 0.105, vote: 0.079, clear: 0.08, chapter: 0.082, finish: 0.079,
 };
 
 const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40 };
-const MUSIC = ["color_guesser_music", "pirate_music", "chairs_music"];
+const THEME = { file: "sounds/theme.mp3", start: 0.4, end: 38.8, volume: 0.2 };
 
 let audio = null;
 let master = null;
@@ -106,18 +105,18 @@ export function wbSound(name, volume = 1, rate = 1) {
   } catch {}
 }
 
-export function playMusic(chapter) {
-  const name = chapter >= 0 ? MUSIC[chapter % MUSIC.length] : "";
+export function playMusic(on) {
+  const name = on ? THEME.file : "";
   if (name === music || !window.wb || typeof window.wb.playLoop !== "function") return;
   try {
     if (music) window.wb.stopLoop(music);
-    if (name) window.wb.playLoop(name);
+    if (name) window.wb.playLoop(name, { volume: THEME.volume, start: THEME.start, end: THEME.end, fade: 600 });
   } catch {}
   music = name;
 }
 
 export function resumeMusic() {
-  const name = music;
+  const on = music !== "";
   music = "";
-  playMusic(name ? MUSIC.indexOf(name) : -1);
+  playMusic(on);
 }

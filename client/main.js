@@ -1,7 +1,7 @@
 import def, { levelOf, plateCount, gatesOpen, sees, ANIM } from "./world.js";
 import { DOG_W, DOG_H, PER_CHAPTER, CHAPTERS, CAUSES } from "./levels.js";
 import { COLORS, CELL_W, CELL_H, FRAMES, dogSheet } from "./sprites.js";
-import { TILE, INK, loadArt, crateArt, keyArt, treatArt, doorArt, plateArt, needArt, gateArt, liftArt, springArt, signArt, shadowArt, buttonArt, hiveArt, rottenArt, bellArt, catArt, ghostArt, causeArt, soulSheet, iconArt, canvas as makeCanvas } from "./art.js";
+import { TILE, INK, loadArt, sprite, crateArt, keyArt, doorArt, plateArt, needArt, gateArt, liftArt, springArt, signArt, shadowArt, buttonArt, hiveArt, rottenArt, bellArt, catArt, ghostArt, causeArt, soulSheet, iconArt, canvas as makeCanvas } from "./art.js";
 import { levelLayer, waterStrip, waterColor, skyArt, cloudArt, farArt, midArt } from "./scene.js";
 import { label, GLYPH_H } from "./font.js";
 import * as fx from "./fx.js";
@@ -50,7 +50,6 @@ let waters = [];
 let doorClosed = null;
 let doorOpen = null;
 let keyImg = null;
-let treatImg = null;
 let shadowImg = null;
 let springImgs = [];
 let crates = [];
@@ -87,6 +86,7 @@ let bodyCount = 0;
 const pos = { x: 0, y: 0 };
 
 const hud = { lv: -1, phase: -1, at: 0, stage: null, name: null, chapter: null, timer: null, secs: -1, skip: null, skipN: -1, total: null, totalN: -1 };
+const pack = [];
 const tagSlots = [];
 for (let i = 0; i < 16; i++) tagSlots.push({ x: 0, y: 0, w: 0, h: 0, t: null, side: 0, mine: false });
 const stackOrder = [];
@@ -200,7 +200,6 @@ function buildLevel(next) {
   doorClosed = doorArt(theme, false);
   doorOpen = doorArt(theme, true);
   keyImg = keyArt();
-  treatImg = treatArt();
   shadowImg = shadowArt();
   springImgs = [springArt(false), springArt(true)];
   crates = L.crates.map((c) => crateArt(c.w, c.h, c.weight, theme));
@@ -526,25 +525,19 @@ function drawEntities(now, dt) {
     const img = door && door.fields.op ? doorOpen : doorClosed;
     blit(img, (L.door.x + 1) * TILE - 15, (L.door.y + L.door.h) * TILE - 34);
     if (door && door.fields.op && phase === 0) {
-      let inside = 0;
-      let all = 0;
-      for (const e of world.entities) {
-        if (e.kind !== "dog") continue;
-        all++;
-        if (e.fields.in) inside++;
-      }
-      if (all > 1) {
-        const img2 = needImg(all, inside);
-        blit(img2, (L.door.x + 1) * TILE - img2.width / 2, L.door.y * TILE - 26);
+      pack.length = 0;
+      for (const e of world.entities) if (e.kind === "dog") pack.push(e);
+      if (pack.length > 1) {
+        pack.sort((a, b) => a.fields.c - b.fields.c);
+        const pw = 8;
+        const left = (L.door.x + 1) * TILE - (pack.length * pw - 1) / 2;
+        for (let i = 0; i < pack.length; i++) {
+          const e = pack[i];
+          const hop = e.fields.in ? Math.round(Math.abs(Math.sin(now / 220 + i)) * 1) : 0;
+          blit(sprite(e.fields.in ? `pip:${e.fields.c % 8}` : "pip:off"), left + i * pw, L.door.y * TILE - 15 - hop);
+        }
       }
     }
-  }
-  for (const e of world.entities) {
-    if (e.kind !== "treat") continue;
-    const t = L.treats[e.fields.i];
-    if (!t) continue;
-    const bob = Math.round(Math.sin(now / 260 + e.fields.i * 2) * 1.5);
-    blit(treatImg, t.x * TILE - 9, t.y * TILE - 4 + bob);
   }
   for (const e of world.entities) {
     if (e.kind !== "crate") continue;
@@ -892,23 +885,13 @@ function drawHud(now) {
   const m = 4 * k;
   blitHud(hud.stage, m, m, k);
   blitHud(hud.name, m + (hud.stage.width + 3) * k, m, k);
-  let have = 0;
-  for (const e of world.entities) if (e.kind === "treat") have++;
-  const got = L.treats.length - have;
-  const bx = cw - m;
-  for (let i = L.treats.length - 1, x = bx; i >= 0; i--) {
-    x -= (treatImg.width + 2) * k;
-    g.globalAlpha = i < got ? 1 : 0.32;
-    g.drawImage(treatImg, x, m, treatImg.width * k, treatImg.height * k);
-  }
-  g.globalAlpha = 1;
   if (typeof state.at === "number") {
     const secs = Math.max(0, Math.floor((wb.now() - state.at) / 1000));
     if (secs !== hud.secs) {
       hud.secs = secs;
       hud.timer = label(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`, "#ffffff", INK);
     }
-    blitHud(hud.timer, cw - m - hud.timer.width * k, m + 13 * k, k);
+    blitHud(hud.timer, cw - m - hud.timer.width * k, m, k);
   }
   const skip = Array.isArray(state.skip) ? state.skip.length : 0;
   const redo = Array.isArray(state.redo) ? state.redo.length : 0;
@@ -923,7 +906,7 @@ function drawHud(now) {
   }
   const since = (typeof state.at === "number" ? wb.now() - state.at : 1e9);
   if (state.phase === 0 && since < 2800) titleCard(since, k);
-  if (state.phase === 1 || state.phase === 2) clearCard(state, k, now);
+  if (state.phase === 2) finishCard(state, k);
 }
 
 function titleCard(t, k) {
@@ -952,73 +935,51 @@ function titleCard(t, k) {
   blitHud(hud.name, rx + hud.stage.width * big + 6 * k, ty, big);
 }
 
-function clearCard(state, k, now) {
-  const finish = state.phase === 2;
-  const total = finish ? (typeof state.total === "number" ? state.total : 0) : 0;
-  if (finish && hud.totalN !== total) {
-    hud.totalN = total;
+function finishCard(state, k) {
+  const deaths = typeof state.deaths === "number" ? state.deaths : 0;
+  if (hud.totalN !== deaths || !hud.total) {
+    hud.totalN = deaths;
     const trip = state.last - state.first > PER_CHAPTER ? "WOB PARK" : CHAPTERS[Math.floor(state.first / PER_CHAPTER)].name;
     const blame = state.blame && typeof state.blame === "object" ? state.blame : {};
     let worst = "";
     for (const sid of Object.keys(blame)) if (!worst || blame[sid] > blame[worst]) worst = sid;
-    const deaths = typeof state.deaths === "number" ? state.deaths : 0;
     hud.total = {
       trip: label(trip, "#ffd34d", INK, "rgba(0,0,0,0.25)"),
-      count: label(`${total}/${(state.last - state.first) * 3}`, "#ffffff", INK),
       oops: deaths ? label(`OOPS X${deaths}`, "#ffb0a8", INK) : null,
       worst,
       worstN: worst ? label(`X${blame[worst]}`, "#ffb0a8", INK) : null,
     };
   }
   const big = k + 1;
-  const w = (finish ? Math.max(hud.total.trip.width * big, 70) : 22 + 3 * (treatImg.width + 2)) * k + 12 * k;
-  const h = (finish ? (hud.total.oops ? 48 : 34) : 22) * k;
+  const w = Math.max(hud.total.trip.width * big, 70) * k + 12 * k;
+  const h = (hud.total.oops ? 34 : 20) * k;
   const x = Math.round((cw - w) / 2);
   const y = Math.round(ch * 0.24 - h / 2);
   g.fillStyle = INK;
   g.fillRect(x - k, y - k, w + 2 * k, h + 2 * k);
   g.fillStyle = "#fff4d8";
   g.fillRect(x, y, w, h);
-  if (finish) {
-    blitHud(hud.total.trip, x + (w - hud.total.trip.width * big) / 2, y + 4 * k, big);
-    const cx = x + w / 2;
-    g.drawImage(treatImg, cx - (treatImg.width + 3 + hud.total.count.width) * k / 2, y + 17 * k + 4 * k, treatImg.width * k, treatImg.height * k);
-    blitHud(hud.total.count, cx - (treatImg.width + 3 + hud.total.count.width) * k / 2 + (treatImg.width + 3) * k, y + 17 * k + 5 * k, k);
-    if (hud.total.oops) {
-      const row = y + 35 * k;
-      let tag = null;
-      if (hud.total.worst) {
-        let c = 0;
-        for (const e of world.entities) if (e.kind === "dog" && e.owner === hud.total.worst) c = e.fields.c;
-        tag = tagFor(hud.total.worst, c, wb.me && wb.me.sid === hud.total.worst);
-      }
-      const tw = tag && tag.w ? tag.w + 3 * k + hud.total.worstN.width * k : 0;
-      const full = hud.total.oops.width * k + (tw ? 6 * k + tw : 0);
-      let rx = cx - full / 2;
-      blitHud(hud.total.oops, rx, row + 2 * k, k);
-      rx += hud.total.oops.width * k + 6 * k;
-      if (tw) {
-        g.drawImage(tag.canvas, Math.round(rx), Math.round(row + 5 * k - tag.h / 2));
-        blitHud(hud.total.worstN, rx + tag.w + 3 * k, row + 2 * k, k);
-      }
-    }
-    return;
+  blitHud(hud.total.trip, x + (w - hud.total.trip.width * big) / 2, y + 4 * k, big);
+  if (!hud.total.oops) return;
+  const cx = x + w / 2;
+  const row = y + 20 * k;
+  let tag = null;
+  if (hud.total.worst) {
+    let c = 0;
+    for (const e of world.entities) if (e.kind === "dog" && e.owner === hud.total.worst) c = e.fields.c;
+    tag = tagFor(hud.total.worst, c, wb.me && wb.me.sid === hud.total.worst);
   }
-  const got = state.treats || 0;
-  blitHud(hud.stage, x + 6 * k, y + 7 * k, k);
-  for (let i = 0; i < 3; i++) {
-    const pop = Math.min(1, Math.max(0, (now - clearAt - 300 - i * 280) / 160));
-    if (pop <= 0) continue;
-    g.globalAlpha = i < got ? 1 : 0.3;
-    const sz = i < got ? 1 + (1 - pop) * 0.6 : 1;
-    const iw = treatImg.width * k * sz;
-    const ih = treatImg.height * k * sz;
-    g.drawImage(treatImg, x + 22 * k + i * (treatImg.width + 2) * k - (iw - treatImg.width * k) / 2, y + 6 * k - (ih - treatImg.height * k) / 2, iw, ih);
+  const tw = tag && tag.w ? tag.w + 3 * k + hud.total.worstN.width * k : 0;
+  const full = hud.total.oops.width * k + (tw ? 6 * k + tw : 0);
+  let rx = cx - full / 2;
+  blitHud(hud.total.oops, rx, row + 2 * k, k);
+  rx += hud.total.oops.width * k + 6 * k;
+  if (tw) {
+    g.drawImage(tag.canvas, Math.round(rx), Math.round(row + 5 * k - tag.h / 2));
+    blitHud(hud.total.worstN, rx + tag.w + 3 * k, row + 2 * k, k);
   }
-  g.globalAlpha = 1;
 }
 
-let clearAt = 0;
 let lastPhase = -1;
 let lastLv = -1;
 let fireAt = 0;
@@ -1029,19 +990,17 @@ function onState() {
   if (s.lv !== lastLv) {
     lastLv = s.lv;
     sfx("tick");
-    playMusic(Math.floor(s.lv / PER_CHAPTER));
+    playMusic(true);
   }
   if (s.phase !== lastPhase) {
     const was = lastPhase;
     lastPhase = s.phase;
     if (was === 0 && s.phase === 1) {
-      clearAt = performance.now();
       const chapterEnd = (s.lv + 1) % PER_CHAPTER === 0;
       sfx(chapterEnd ? "chapter" : "clear");
       if (L && L.door) fx.emit((L.door.x + 1) * TILE, L.door.y * TILE, 60, fx.CONFETTI);
     }
     if (s.phase === 2 && was !== 2) {
-      clearAt = performance.now();
       sfx("finish");
       fireAt = performance.now();
     }
@@ -1184,9 +1143,9 @@ function cue(c) {
       fx.emit(x * TILE, y * TILE, 6, fx.DUST);
       break;
     }
-    case "treat":
-      sfx("treat", Math.max(vol, mine ? 1 : 0.4));
-      fx.emit(x * TILE, (y - 1) * TILE, 6, fx.SPARK);
+    case "out":
+      sfx("enter", Math.max(vol, 0.3), 0.82);
+      fx.emit(x * TILE, (y - 1) * TILE, 6, fx.POOF);
       break;
   }
 }

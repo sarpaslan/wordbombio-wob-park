@@ -4,7 +4,6 @@ Every sound here was made in REAPER from the real recordings and real instrument
 
 ## Recordings
 
-- BigSoundBank #0407 Eat a Rusk, by Joseph Sardin - https://bigsoundbank.com/eat-a-rusk-s0407.html - CC0 1.0 (public domain dedication) - used in treat
 - BigSoundBank #0445 Keys in a hand, by Joseph Sardin - https://bigsoundbank.com/keys-in-a-hand-s0445.html - CC0 1.0 (public domain dedication) - used in key
 - BigSoundBank #1787 Flag #1, a shaken nylon flag, by Joseph Sardin - https://bigsoundbank.com/flag-1-s1787.html - CC0 1.0 (public domain dedication) - used in jump_a
 - BigSoundBank #1789 Flag #3, a shaken nylon flag, by Joseph Sardin - https://bigsoundbank.com/flag-3-s1789.html - CC0 1.0 (public domain dedication) - used in jump_b
@@ -33,8 +32,7 @@ Every sound here was made in REAPER from the real recordings and real instrument
 
 ## Instrument samples
 
-- VCSL (Versilian Community Sample Library) kalimba samples - https://github.com/sgossner/VCSL - CC0 1.0 (public domain dedication) - used in treat
-- VCSL glockenspiel samples - https://github.com/sgossner/VCSL - CC0 1.0 (public domain dedication) - used in chapter, clear, finish, key, treat
+- VCSL glockenspiel samples - https://github.com/sgossner/VCSL - CC0 1.0 (public domain dedication) - used in chapter, clear, finish, key
 - VCSL marimba samples - https://github.com/sgossner/VCSL - CC0 1.0 (public domain dedication) - used in chapter, clear, finish, vote
 - VCSL vibraphone (soft mallets) samples - https://github.com/sgossner/VCSL - CC0 1.0 (public domain dedication) - used in vote
 - VCSL woodblock samples - https://github.com/sgossner/VCSL - CC0 1.0 (public domain dedication) - used in tick
@@ -45,3 +43,8 @@ Every sound here was made in REAPER from the real recordings and real instrument
 - VSCO 2 Community Edition percussion (triangle, tambourine), as packaged in Virtual Playing Orchestra 3 - https://github.com/sgossner/VSCO-2-CE - CC0 1.0 (public domain dedication) - used in chapter, finish
 - VSCO 2 Community Edition solo double bass pizzicato samples - https://github.com/sgossner/VSCO-2-CE - CC0 1.0 (public domain dedication) - used in finish
 - VSCO 2 Community Edition solo violin pizzicato samples (Versilian Studios) - https://github.com/sgossner/VSCO-2-CE - CC0 1.0 (public domain dedication) - used in chapter, clear, enter, finish
+
+## Music
+
+- theme.mp3 is a quick platformer arrangement of Word Bomb's own theme, played on VCSL upright piano, VSCO 2 Community Edition muted trumpet, flute, violin, cello and double bass pizzicato samples, and Karoryfer Big Rusty Drums - all CC0 1.0 (public domain dedication).
+

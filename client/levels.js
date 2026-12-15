@@ -41,6 +41,9 @@ export const CHAPTERS = [
   { id: "night", name: "Lantern Night" },
 ];
 
+export const FOOTPRINT = { tree: 1.5, bush: 3.25, flowers: 3, fence: 4, lamp: 1.5, lantern: 1.5, crates: 2.5, sign: 3, dont: 4.5 };
+export const STANDS = { tree: 2, bush: 1.5, flowers: 1, fence: 1.5, lamp: 3, lantern: 3, crates: 2.25, sign: 2.75, dont: 3 };
+
 export const CAUSES = ["water", "spikes", "fall", "ghost", "button", "hive", "rotten", "bell", "cat", "gate"];
 
 export function ledge(helpers) {
@@ -63,7 +66,7 @@ function level(name, chapter, w, h) {
   const L = {
     name, chapter, w, h,
     solids: [], spikes: [], water: [], crates: [], plates: [], gates: [], movers: [], springs: [],
-    traps: [], naps: [], ghosts: [], treats: [], signs: [], deco: [], key: null, door: null, spawn: null, spots: [],
+    traps: [], naps: [], ghosts: [], signs: [], deco: [], key: null, door: null, spawn: null, spots: [],
   };
   const api = {
     L,
@@ -111,7 +114,7 @@ function level(name, chapter, w, h) {
     button(x, top, side = 1) {
       L.solids.push({ x, y: top - 0.75, w: 1.5, h: 0.75, pedestal: 1 });
       L.traps.push({ kind: "button", x: x + 0.2, y: top - 1.2, w: 1.1, h: 0.45 });
-      L.signs.push({ x: side > 0 ? x + 3.5 : x - 2, y: top, kind: "dont" });
+      L.signs.push({ x: side > 0 ? x + 4 : x - 3, y: top, kind: "dont" });
       return api;
     },
     hive(x, top) {
@@ -133,10 +136,6 @@ function level(name, chapter, w, h) {
     },
     ghost(x, y) {
       L.ghosts.push({ x, y });
-      return api;
-    },
-    treat(x, y) {
-      L.treats.push({ x, y });
       return api;
     },
     sign(x, top, kind) {
@@ -166,11 +165,10 @@ function level(name, chapter, w, h) {
 function helloPark() {
   const a = level("Hello, Park", 0, 64, 30);
   a.ground(0, 17, 24).ground(17, 28, 22).water(28, 31, 26).ground(31, 43, 22).ground(43, 49, 23).ground(49, 64, 24);
-  a.block(35, 19.5, 4, 1).block(40.5, 17, 2.5, 1);
+  a.block(35, 19.5, 4, 1);
   a.button(1, 24);
   a.spawn(5, 24).door(58, 24).key(37, 19.5);
   a.sign(15, 24, "jump").sign(51.5, 24, "door");
-  a.treat(23, 18.5).treat(29.5, 19.5).treat(41.75, 15.5);
   a.deco("tree", 11, 24).deco("bush", 20, 22).deco("flowers", 25, 22).deco("tree", 33, 22).deco("fence", 45, 23).deco("bush", 54, 24).deco("flowers", 61, 24);
   return a.L;
 }
@@ -186,7 +184,6 @@ function puppyPile(n) {
   a.hive(14, 26);
   a.spawn(1, 26).door(8, 26).key(34, top);
   a.sign(26, 26, n === 1 ? "push" : "tower");
-  a.treat(36.5, top - 1.5).treat(33, top - 4.25).treat(52, 24.5);
   a.deco("flowers", 11, 26).deco("bush", 23, 26).deco("tree", 49, 26).deco("flowers", 54, 26);
   return a.L;
 }
@@ -201,16 +198,14 @@ function heavyLifting(n) {
   a.spikes(26, G + 3, 6).crate(15, G, 6, 3, w1);
   if (two) {
     a.ground(46, 52, G + 3).ground(52, end, G).spikes(46, G + 3, 6).crate(36.5, G, 6, 3, w1);
-    a.key(60, G).door(78, G);
+    a.key(60, G);
   } else {
-    a.ground(46, end, G).key(40, G).door(60, G);
+    a.ground(46, end, G).key(40, G);
   }
-  a.button(end - 3, G, -1);
+  a.door(end - 14, G).button(end - 3.5, G, -1);
   a.spawn(1, G);
   a.sign(11, G, "team");
-  a.treat(29, G - 4.5).treat(two ? 49 : 44, G - 4.5).treat(two ? 70 : 54, G - 3);
-  a.block(two ? 68.5 : 52.5, G - 2.25, 3, 0.75);
-  a.deco("tree", 7, G).deco("bush", 21, G).deco("fence", 33, G).deco("flowers", 42, G).deco("tree", end - 8, G);
+  a.deco("tree", 7, G).deco("bush", 21, G).deco("fence", 35.5, G).deco("flowers", 42, G).deco("tree", end - 20, G);
   return a.L;
 }
 
@@ -224,11 +219,10 @@ function holdTheGate(n) {
   a.plate(px, G, need, 0);
   if (n === 1) a.crate(px - 5, G, 2, DOG_H, 1);
   const s = gx + 6;
-  a.ground(s, s + 3, G).ground(s + 3, s + 7, G + 2).spikes(s + 3, G + 2, 4).ground(s + 7, s + 12, G).block(s + 13, G - 2.5, 3, 1).ground(s + 12, 70, G);
+  a.ground(s, s + 3, G).ground(s + 3, s + 7, G + 2).spikes(s + 3, G + 2, 4).ground(s + 7, s + 12, G).ground(s + 12, 70, G);
   a.key(Math.min(66, s + 20), G);
   a.spawn(4, G).door(1, G);
   a.sign(px - 2.5, G, "plate");
-  a.treat(s + 5, G - 1).treat(s + 14.5, G - 4.5).treat(gx - 2, G - 4.5);
   a.deco("bush", 13, G).deco("tree", s + 9, G).deco("flowers", s + 17, G).deco("fence", 67, G);
   return a.L;
 }
@@ -242,8 +236,7 @@ function ferryRide() {
   a.block(31, G - 1.75, 3, 1.75);
   a.nap(35, 41, G, 38.5);
   a.spawn(1, G).key(32.5, G - 1.75).door(72, G);
-  a.sign(11, G, "ride").sign(34.5, G, "shh");
-  a.treat(22, G - 4).treat(50, G - 4).treat(77, G - 1.5);
+  a.sign(11, G, "ride").sign(36.5, G, "shh");
   a.deco("lamp", 7, G).deco("crates", 9.5, G).deco("crates", 62, G).deco("lamp", 66, G);
   return a.L;
 }
@@ -260,7 +253,6 @@ function catNap(n) {
   a.spring(65, G).block(69, G - 5.5, 6, 1);
   a.spawn(0, G).key(72, G - 5.5).door(80, G);
   a.sign(5, G, "spring").sign(24, G, "shh");
-  a.treat(9, G - 8.5).treat(40, G - 3.6).treat(72, G - 8);
   a.deco("lamp", 1.5, G).deco("crates", 22, G).deco("lamp", 63.5, G).deco("crates", 77, G).deco("lamp", 84, G);
   return a.L;
 }
@@ -273,11 +265,10 @@ function liftTower(n) {
   const top = G - lift - ledge(k);
   a.ground(0, 24, G).ground(24, 30, G + 2).ground(30, 54, G);
   a.lift(24, G, 6, [[0, 0], [0, 0], [0, -lift], [0, -lift], [0, 0]], 11);
-  a.block(30, top, 10, G - top - 9).block(40, top + 2, 6, 1);
+  a.block(30, top, 10, G - top - 9);
   a.hive(16, G);
   a.spawn(1, G).door(10, G).key(35, top);
   a.sign(21, G, n === 1 ? "ride" : "tower");
-  a.treat(27, G - lift - 4).treat(43, top + 0.5).treat(48, G - 1.5);
   a.deco("lamp", 6, G).deco("crates", 20, G).deco("lamp", 49, G);
   return a.L;
 }
@@ -300,10 +291,8 @@ function twoSwitches(n) {
   a.plate(pa, G, na, 0).plate(pb, G, nb, 0);
   if (holders < 1) a.crate(pa - 3.5, G, 2, DOG_H, 1);
   if (holders < 2) a.crate(pb - 3.5, G, 2, DOG_H, 1);
-  a.block(k + 10, G - 2.5, 2.5, 1);
   a.spawn(5, G).door(1, G).key(k + 25, G);
   a.sign(pa - 1.5, G, "plate");
-  a.treat(pb - 2.5, G - 4.5).treat(k + 11.25, G - 5.5).treat(k + 15.5, G - 4);
   a.deco("lamp", 10, G).deco("crates", pb - 3.5, G).deco("lamp", k + 21, G).deco("crates", w - 3, G);
   return a.L;
 }
@@ -321,7 +310,6 @@ function nightBridge(n) {
   a.ghost(1, G - 9);
   if (ghostsFor(n) > 1) a.ghost(95, G - 12);
   a.sign(19, G, "team").sign(8, G, "look");
-  a.treat(37, G - 4.5).treat(63, G - 4.5).treat(76.5, G - 5);
   a.deco("lantern", 6, G).deco("bush", 30, G).deco("lantern", 44, G).deco("tree", 55, G).deco("lantern", 68, G).deco("bush", 85, G);
   return a.L;
 }
@@ -340,8 +328,6 @@ function dontLookAway(n) {
   if (count > 1) a.ghost(73, G - 8);
   if (count > 2) a.ghost(36, 2);
   a.sign(16, G, "look").sign(37, G, n === 1 ? "push" : "tower");
-  a.treat(41, top - 1.5).treat(47, top - 4.25).treat(60, G - 3.5);
-  a.block(58.5, G - 2.25, 3, 0.75);
   a.deco("lantern", 10, G).deco("tree", 6, G).deco("lantern", 33, G).deco("lantern", 53, G).deco("tree", 66, G);
   return a.L;
 }
@@ -360,8 +346,7 @@ function towerOfBarks(n) {
   a.ghost(58, 3);
   if (ghostsFor(n) > 2) a.ghost(58, G - 4);
   a.sign(26, G, n === 1 ? "push" : "tower");
-  a.treat(35, top - 3.75).treat(40.5, top - 1.5).treat(57, G - 1.5);
-  a.deco("lantern", 7, G).deco("tree", 18, G).deco("lantern", 28, G).deco("lantern", 54, G);
+  a.deco("lantern", 7, G).deco("tree", 18, G).deco("lantern", 28, G).deco("lantern", 57, G);
   return a.L;
 }
 
@@ -387,7 +372,6 @@ function grandParade(n) {
   a.spawn(1, G);
   a.ghost(1, G - 14);
   if (ghostsFor(n) > 1) a.ghost(e + 28, G - 14);
-  a.treat(27, G - 4.5).treat(54, G - 5).treat(gx + 15, U - 3.6);
   a.sign(8, G, "team").sign(px - 2, U, "plate").sign(gx + 11, U, "shh");
   a.deco("lantern", 5, G).deco("tree", 36, G).deco("lantern", 42, G).deco("lantern", 70, U).deco("tree", e + 8, G).deco("lantern", e + 14, G);
   return a.L;

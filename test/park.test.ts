@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createTestGame } from "@wordbombio/sdk/testing";
 import def, { levelOf, GHOST } from "../client/world.js";
 import { buildLevel, LEVEL_COUNT, PER_CHAPTER, CHAPTERS, CAUSES, DOG_H, DOG_W, JUMP, ledge } from "../client/levels.js";
-import { Park, options, PHASE, LEVEL_PTS, TREAT_PTS, DEATH_MS, type ParkGame } from "../src/park.js";
+import { decoProblems } from "./deco.js";
+import { Park, options, PHASE, LEVEL_PTS, DEATH_MS, type ParkGame } from "../src/park.js";
 
 type Trip = "all" | "meadow" | "pier" | "night";
 
@@ -96,7 +97,6 @@ describe("levels", () => {
         const at = `${L.stage} ${L.name} for ${n}`;
         assert.ok(L.spawn && L.key && L.door, `${at} has a spawn, a key and a door`);
         assert.ok(L.door.x >= 0 && L.door.x + L.door.w <= L.w && L.key.x >= 0 && L.key.x + 1 <= L.w, `${at} keeps the key and door inside`);
-        assert.equal(L.treats.length, 3, `${at} hides three treats`);
         for (const c of L.crates) assert.ok(c.weight >= 1 && c.weight <= n, `${at} crate weight ${c.weight}`);
         const runners = Math.max(0, n - 1);
         let held = 0;
@@ -107,7 +107,6 @@ describe("levels", () => {
         const crates = L.crates.filter((c) => c.weight === 1).length;
         if (L.plates.length) assert.ok(held <= runners + crates + (n === 1 ? 0 : 1) || L.plates.some((p) => p.need === 1), `${at} has bodies for its plates`);
         for (const g of L.gates) assert.ok(L.plates.some((p) => L.gates[p.gate ?? -1] === g), `${at} gate has a plate`);
-        for (const t of L.treats) assert.ok(t.x > 0 && t.x < L.w && t.y > 0 && t.y < L.h, `${at} treat inside`);
       }
     }
   });
@@ -134,6 +133,20 @@ describe("levels", () => {
     const two = buildLevel(7, 8).plates;
     assert.equal(two[0].need + two[1].need, 7, "two switches split the pack");
     assert.ok(buildLevel(9, 8).ghosts.length > buildLevel(9, 2).ghosts.length, "more dogs, more ghosts");
+  });
+
+  it("sits every tree, bush, fence, lamp and sign on solid ground at every player count", () => {
+    for (let lv = 0; lv < LEVEL_COUNT; lv++) {
+      for (let n = 1; n <= 8; n++) {
+        const L = buildLevel(lv, n);
+        assert.deepEqual(decoProblems(L), [], `${L.stage} ${L.name} for ${n}`);
+      }
+    }
+  });
+
+  it("has no collectibles: the goal is the key and the door", () => {
+    for (let lv = 0; lv < LEVEL_COUNT; lv++) assert.ok(!("treats" in buildLevel(lv, 3)));
+    assert.ok(!("treat" in def.kinds));
   });
 
   it("has no checkpoints, and traps, cat naps and ghosts across the chapters", () => {
@@ -447,21 +460,6 @@ describe("team deaths", () => {
     assert.equal(solo.game.state.tries, 1);
   });
 
-  it("treats count only when the level is cleared", () => {
-    const t = park(2);
-    const L = levelOf(t.game.world.data);
-    assert.ok(L);
-    const spot = L.treats[0];
-    t.game.world.set(dogOf(t, "s2"), { x: spot.x, y: spot.y + 0.6 });
-    run(t, 300);
-    assert.equal(t.game.state.treats, 1);
-    assert.equal(t.game.state.pts.s2, 0);
-    t.input("s1", "restart");
-    t.input("s2", "restart");
-    t.advance(DEATH_MS + 300);
-    assert.equal(t.game.state.treats, 0, "a restart puts the treat back");
-    assert.equal(t.game.world.all("treat").length, 3);
-  });
 });
 
 describe("ghosts", () => {
@@ -622,21 +620,6 @@ describe("playing", () => {
     assert.equal(t.game.state.phase, PHASE.clear);
     t.advance(4000);
     assert.equal(t.game.state.lv, 1);
-    assert.equal(t.game.state.pts.s1, LEVEL_PTS);
-  });
-
-  it("a treat goes to the dog that grabbed it once the level is cleared", () => {
-    const t = park(2);
-    const L = levelOf(t.game.world.data);
-    assert.ok(L);
-    const spot = L.treats[0];
-    t.game.world.set(dogOf(t, "s2"), { x: spot.x, y: spot.y + 0.6 });
-    run(t, 300);
-    assert.equal(t.game.world.all("treat").length, 2);
-    assert.equal(t.game.state.treats, 1);
-    for (const d of t.game.world.all("dog")) t.game.world.set(d, { in: 1 });
-    t.advance(500);
-    assert.equal(t.game.state.pts.s2, LEVEL_PTS + TREAT_PTS);
     assert.equal(t.game.state.pts.s1, LEVEL_PTS);
   });
 
@@ -834,6 +817,73 @@ describe("found in play", () => {
     t.game.world.set(dogOf(t, "s2"), { in: 1 });
     run(t, 300);
     t.leave("s3");
+    t.advance(300);
+    assert.equal(t.game.state.phase, PHASE.clear);
+  });
+});
+
+describe("the doghouse", () => {
+  function openDoor(t: Game) {
+    const L = levelOf(t.game.world.data);
+    assert.ok(L && L.door);
+    t.game.world.set(t.game.world.all("door")[0], { op: 1 });
+    for (const k of t.game.world.all("key")) t.game.world.remove(k);
+    return L.door;
+  }
+  function walkIn(t: Game, sid: string, door: { x: number; y: number; w: number; h: number }) {
+    t.game.world.set(dogOf(t, sid), { x: door.x - 1.5, y: door.y + door.h });
+    run(t, 300);
+    t.client(sid).world.input.set("move", 1);
+    for (let i = 0; i < 40 && dogOf(t, sid).in !== 1; i++) run(t, 16);
+    t.client(sid).world.input.set("move", 0);
+    run(t, 100);
+  }
+
+  it("lets a dog step back out and in again while the others are on their way", () => {
+    const t = park(2);
+    const door = openDoor(t);
+    walkIn(t, "s1", door);
+    assert.equal(dogOf(t, "s1").in, 1, "in");
+    assert.equal(t.game.state.phase, PHASE.play, "one of two inside isn't enough");
+    t.client("s1").world.input.set("move", -1);
+    run(t, 100);
+    t.client("s1").world.input.set("move", 0);
+    run(t, 200);
+    assert.equal(dogOf(t, "s1").in, 0, "stepped back out");
+    assert.ok(dogOf(t, "s1").x < door.x + door.w / 2 - 0.5, "beside the door");
+    walkIn(t, "s1", door);
+    assert.equal(dogOf(t, "s1").in, 1, "and back in");
+  });
+
+  it("holding a key while walking in doesn't pop the dog straight back out", () => {
+    const t = park(2);
+    const door = openDoor(t);
+    t.game.world.set(dogOf(t, "s1"), { x: door.x - 1.5, y: door.y + door.h });
+    run(t, 300);
+    t.client("s1").world.input.set("move", 1);
+    run(t, 800);
+    assert.equal(dogOf(t, "s1").in, 1, "still inside while the key is held");
+  });
+
+  it("clears the moment the last dog is in, with a late joiner counted", () => {
+    const t = park(2);
+    const door = openDoor(t);
+    walkIn(t, "s1", door);
+    const p = t.join({ name: "Late" });
+    t.advance(200);
+    walkIn(t, "s2", door);
+    assert.equal(t.game.state.phase, PHASE.play, "the late joiner is still outside");
+    walkIn(t, p.sid, door);
+    assert.equal(t.game.state.phase, PHASE.clear, "everyone is in");
+  });
+
+  it("a spectator doesn't count, and the pack inside clears when the last outsider leaves to watch", () => {
+    const t = park(3);
+    const door = openDoor(t);
+    walkIn(t, "s1", door);
+    walkIn(t, "s2", door);
+    assert.equal(t.game.state.phase, PHASE.play);
+    t.change("s3", { spectating: true });
     t.advance(300);
     assert.equal(t.game.state.phase, PHASE.clear);
   });

@@ -52,7 +52,7 @@ declare module "*/client/levels.js" {
     traps: Trap[];
     naps: Nap[];
     ghosts: Spot[];
-    treats: Spot[];
+    deco: Sign[];
     signs: Sign[];
     key: Spot | null;
     door: Rect | null;
@@ -82,6 +82,8 @@ declare module "*/client/levels.js" {
   export const LEVEL_COUNT: number;
   export const CHAPTERS: { id: string; name: string }[];
   export const CAUSES: string[];
+  export const FOOTPRINT: Record<string, number>;
+  export const STANDS: Record<string, number>;
   export function ghostsFor(n: number): number;
   export function ledge(helpers: number): number;
   export function helpers(n: number, cap: number): number;

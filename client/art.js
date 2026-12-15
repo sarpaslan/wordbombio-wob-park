@@ -54,7 +54,6 @@ export function font() {
 
 export const crateArt = (w, h, weight, theme) => sprite(`crate:${w}:${h}:${weight}:${theme}`);
 export const keyArt = () => sprite("key");
-export const treatArt = () => sprite("treat");
 export const doorArt = (theme, open) => sprite(`door:${theme}:${open ? 1 : 0}`);
 export const plateArt = (w, on) => sprite(`plate:${w}:${on ? 1 : 0}`);
 export const needArt = (need, have) => sprite(`need:${need}:${have}`);

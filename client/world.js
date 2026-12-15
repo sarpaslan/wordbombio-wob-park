@@ -399,8 +399,22 @@ function stepDog(me, input, w) {
     resetDog(me, w, L, D.run);
     return;
   }
-  if (me.in || me.dd) return;
+  if (me.dd) return;
   const move = typeof input.move === "number" ? (input.move > 0.3 ? 1 : input.move < -0.3 ? -1 : 0) : 0;
+  if (me.in) {
+    if (move === 0) me.ex = 0;
+    else if (!me.ex && L.door) {
+      me.in = 0;
+      me.x = Math.max(HALF, Math.min(L.w - HALF, L.door.x + L.door.w / 2 + move * 1.4));
+      me.y = L.door.y + L.door.h;
+      me.vx = 0;
+      me.vy = 0;
+      me.gr = 1;
+      me.l = move < 0 ? 1 : 0;
+      w.cue("out");
+    }
+    return;
+  }
   const jump = input.jump === true;
   abs(me, w);
   let x = AX;
@@ -614,18 +628,6 @@ function stepDog(me, input, w) {
   hurt.y = y - DOG_H;
   hurt.w = DOG_W;
   hurt.h = DOG_H;
-  for (const t of w.all("treat")) {
-    const spec = L.treats[t.i];
-    if (!spec) continue;
-    probe.x = spec.x - 0.5;
-    probe.y = spec.y - 0.5;
-    probe.w = 1;
-    probe.h = 1;
-    if (hit(hurt, probe)) {
-      w.remove(t);
-      w.cue("treat");
-    }
-  }
   const key = w.all("key")[0];
   if (key && key.parent === null) {
     probe.x = key.x;
@@ -650,18 +652,21 @@ function stepDog(me, input, w) {
         door.op = 1;
         w.remove(key);
         w.cue("open");
-      } else if (door.op) {
-        unparentChildren(me, w);
-        me.in = 1;
-        me.vx = 0;
-        me.vy = 0;
-        me.ps = 0;
-        me.parent = null;
-        me.x = L.door.x + 1;
-        me.y = L.door.y + L.door.h;
-        w.cue("enter");
-        return;
       }
+    }
+    if (door.op && me.gr && Math.abs(x - (L.door.x + L.door.w / 2)) < 0.55 && Math.abs(y - (L.door.y + L.door.h)) < 0.3) {
+      unparentChildren(me, w);
+      me.in = 1;
+      me.ex = move !== 0 ? 1 : 0;
+      me.vx = 0;
+      me.vy = 0;
+      me.ps = 0;
+      me.parent = null;
+      me.x = L.door.x + L.door.w / 2;
+      me.y = L.door.y + L.door.h;
+      me.a = ANIM.idle;
+      w.cue("enter");
+      return;
     }
   }
 
@@ -685,18 +690,17 @@ export default {
   rate: 20,
   up: 20,
   input: { move: "axis", jump: "button" },
-  cues: ["jump", "land", "boop", "key", "open", "enter", "spring", "treat", "drop", "back", ...CAUSES.map((c) => `die_${c}`)],
+  cues: ["jump", "land", "boop", "key", "open", "enter", "out", "spring", "drop", "back", ...CAUSES.map((c) => `die_${c}`)],
   kinds: {
     dog: {
       fields: { c: "u8", a: "u8", l: "flag", in: "flag", ps: "u8", jh: "flag", dd: "u8" },
-      own: { vx: "num", vy: "num", gr: "flag", co: "u8", bu: "u8", bo: "flag", rs: "u8", tk: "u8" },
+      own: { vx: "num", vy: "num", gr: "flag", co: "u8", bu: "u8", bo: "flag", rs: "u8", tk: "u8", ex: "flag" },
       slack: 0.4,
       step: stepDog,
     },
     crate: { fields: { i: "u8" } },
     key: {},
     door: { fields: { op: "flag" } },
-    treat: { fields: { i: "u8" } },
     ghost: { fields: { i: "u8" } },
     lift: {
       fields: { i: "u8" },

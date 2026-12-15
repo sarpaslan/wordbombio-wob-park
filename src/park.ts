@@ -31,8 +31,6 @@ export interface ParkState {
   first: number;
   last: number;
   phase: number;
-  treats: number;
-  total: number;
   skip: string[];
   redo: string[];
   pts: Record<string, number>;
@@ -51,7 +49,6 @@ export const CLEAR_MS = 2600;
 export const CHAPTER_MS = 4200;
 export const FINISH_MS = 5600;
 export const LEVEL_PTS = 100;
-export const TREAT_PTS = 25;
 const CHECK_MS = 200;
 const SEATS = 8;
 
@@ -59,7 +56,6 @@ export class Park {
   private readonly world: HostWorld<ParkData>;
   private readonly slots = new Map<string, number>();
   private moving = false;
-  private got: string[] = [];
   private readonly spots = new Map<number, { x: number; y: number }>();
 
   constructor(private readonly game: ParkGame) {
@@ -74,7 +70,7 @@ export class Park {
       else if (name === "restart") this.vote(player.sid, "redo");
     });
     this.world.on("cue", ({ name, sid }) => {
-      if (name === "treat" && sid) this.treat(sid);
+      if (name === "enter") this.check();
       else if (name.startsWith("die_") && sid) this.die(sid, CAUSES.indexOf(name.slice(4)));
     });
     if (game.started) this.begin();
@@ -94,7 +90,7 @@ export class Park {
     const pts: Record<string, number> = {};
     for (const sid of this.slots.keys()) pts[sid] = 0;
     const now = this.game.now();
-    this.game.state = { lv: first, n: 1, at: now, t0: now, first, last, phase: PHASE.play, treats: 0, total: 0, skip: [], redo: [], pts, tries: 0, who: "", why: -1, deaths: 0, blame: {} };
+    this.game.state = { lv: first, n: 1, at: now, t0: now, first, last, phase: PHASE.play, skip: [], redo: [], pts, tries: 0, who: "", why: -1, deaths: 0, blame: {} };
     this.load(first);
     this.game.every(CHECK_MS, () => this.check());
   }
@@ -126,7 +122,6 @@ export class Park {
     for (const e of this.world.all()) if (e.kind !== "dog") this.world.remove(e);
     L.crates.forEach((c, i) => this.world.spawn("crate", { i, x: c.x, y: c.y + c.h }));
     L.movers.forEach((_, i) => this.world.spawn("lift", { i }));
-    L.treats.forEach((_, i) => this.world.spawn("treat", { i }));
     L.ghosts.forEach((g, i) => this.world.spawn("ghost", { i, x: g.x, y: g.y }));
     if (L.key) this.world.spawn("key", { x: L.key.x, y: L.key.y });
     if (L.door) this.world.spawn("door", { op: 0 });
@@ -147,12 +142,10 @@ export class Park {
   private fresh(): void {
     const s = this.game.state;
     s.phase = PHASE.play;
-    s.treats = 0;
     s.skip = [];
     s.redo = [];
     s.who = "";
     s.why = -1;
-    this.got = [];
     this.moving = false;
   }
 
@@ -189,13 +182,6 @@ export class Park {
     const dogs = this.world.all("dog");
     if (dogs.length > 0 && dogs.every((d) => d.in === 1)) this.advance(true);
     else this.load(this.world.data.lv);
-  }
-
-  private treat(sid: string): void {
-    const s = this.game.state;
-    if (s.phase !== PHASE.play) return;
-    s.treats += 1;
-    this.got.push(sid);
   }
 
   private die(sid: string, why: number): void {
@@ -262,10 +248,7 @@ export class Park {
     const lv = this.world.data.lv;
     if (won) {
       for (const sid of this.slots.keys()) s.pts[sid] = (s.pts[sid] ?? 0) + LEVEL_PTS;
-      for (const sid of this.got) s.pts[sid] = (s.pts[sid] ?? 0) + TREAT_PTS;
-      s.total += this.got.length;
     }
-    this.got = [];
     s.skip = [];
     s.redo = [];
     const next = lv + 1;
