@@ -583,18 +583,34 @@ describe("playing", () => {
     assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "two dogs push it");
   });
 
-  it("a teammate walking up behind only helps once it joins the push line", () => {
-    const t = park(2);
+  it("a teammate still far behind doesn't count toward a crate's weight until it joins the line", () => {
+    const t = park(3);
     skipTo(t, 2);
+    const L = levelOf(t.game.world.data);
+    assert.equal(L?.crates[0].weight, 3);
     const x0 = t.game.world.all("crate")[0].x;
-    t.game.world.set(dogOf(t, "s2"), { x: x0 - DOG_W / 2 - 0.01 });
-    t.game.world.set(dogOf(t, "s1"), { x: x0 - DOG_W / 2 - 6 });
-    t.client("s1").world.input.set("move", 1);
-    t.client("s2").world.input.set("move", 1);
+    t.game.world.set(dogOf(t, "s1"), { x: x0 - DOG_W / 2 - 0.01 });
+    t.game.world.set(dogOf(t, "s2"), { x: x0 - DOG_W * 1.5 - 0.05 });
+    t.game.world.set(dogOf(t, "s3"), { x: x0 - DOG_W * 1.5 - 9 });
+    run(t, 600);
+    for (const sid of ["s1", "s2", "s3"]) t.client(sid).world.input.set("move", 1);
     run(t, 250);
-    assert.ok(Math.abs(t.game.world.all("crate")[0].x - x0) < 0.01, "a dog still walking up doesn't push");
+    assert.ok(Math.abs(t.game.world.all("crate")[0].x - x0) < 0.01, "two dogs and one still walking up can't move it");
     run(t, 3000);
-    assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "once it reaches the line the two push it");
+    assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "once the third reaches the line the three push it");
+  });
+
+  it("a full push line moves a heavy crate whatever order the dogs lined up in", () => {
+    for (const order of [["s1", "s2", "s3"], ["s3", "s2", "s1"], ["s2", "s3", "s1"]]) {
+      const t = park(3);
+      skipTo(t, 2);
+      const x0 = t.game.world.all("crate")[0].x;
+      order.forEach((sid, k) => t.game.world.set(dogOf(t, sid), { x: x0 - DOG_W / 2 - 0.02 - k * (DOG_W + 0.05) }));
+      run(t, 600);
+      for (const sid of order) t.client(sid).world.input.set("move", 1);
+      run(t, 2000);
+      assert.ok(t.game.world.all("crate")[0].x > x0 + 2, `line ${order.join(", ")} moves it`);
+    }
   });
 
   it("a plate holds its gate open only while enough dogs stand on it", () => {

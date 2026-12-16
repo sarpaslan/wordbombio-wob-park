@@ -7,8 +7,7 @@ export const PUSH_SPEED = 3.2;
 const BUFFER = 7;
 const HALF = DOG_W / 2;
 const ROW = 0.75;
-const LINK = 2.5;
-const TOUCH = 0.6;
+const LINK = 4;
 export { PHYS };
 export const GHOST = { speed: 1.9, look: 11, high: 4.5, size: 1.2 };
 
@@ -231,19 +230,21 @@ function helpersBehind(me, dir, y, x, weight) {
   const want = dir > 0 ? 1 : 2;
   let back = dir > 0 ? x - HALF : x + HALF;
   let n = 0;
-  for (let found = true; found && n < weight - 1; ) {
-    found = false;
+  while (n < weight - 1) {
+    let near = null;
+    let best = Infinity;
     for (let i = 0; i < boxCount; i++) {
       const b = boxes[i];
       if (b.type !== DOG || b.rider || b.e.ps !== want) continue;
       if (Math.abs(b.y + b.h - y) > ROW) continue;
       const gap = dir > 0 ? back - (b.x + b.w) : b.x - back;
-      if (gap < -0.4 || gap > (b.e.a === ANIM.push ? LINK : TOUCH)) continue;
-      back = dir > 0 ? b.x : b.x + b.w;
-      n++;
-      found = true;
-      break;
+      if (gap < -0.4 || gap > LINK || gap >= best) continue;
+      near = b;
+      best = gap;
     }
+    if (!near) break;
+    back = dir > 0 ? near.x : near.x + near.w;
+    n++;
   }
   return n;
 }
