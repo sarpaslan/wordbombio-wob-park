@@ -94,6 +94,10 @@ function level(name, chapter, w, h) {
       L.crates.push({ x, y: top - ch, w: cw, h: ch, weight });
       return api;
     },
+    step(x, top) {
+      L.crates.push({ x, y: top - DOG_H, w: 2, h: DOG_H, weight: 1, home: 1 });
+      return api;
+    },
     gate(x, top, gh) {
       L.gates.push({ x, y: top - gh, w: 1.5, h: gh });
       L.solids.push({ x, y: 0, w: 1.5, h: top - gh, pillar: 1 });
@@ -180,7 +184,7 @@ function puppyPile(n) {
   const a = level("Puppy Pile", 0, 56, 32);
   a.ground(0, 56, 26).block(30, top, 8, H);
   for (let i = 0; i < k + 1; i++) a.block(38 + i * 2.5, top + (i + 1) * (H / (k + 2)), 2.5, H - (i + 1) * (H / (k + 2)));
-  if (n === 1) a.crate(20, 26, 2, DOG_H, 1);
+  if (n === 1) a.step(20, 26);
   a.hive(14, 26);
   a.spawn(1, 26).door(8, 26).key(34, top);
   a.sign(26, 26, n === 1 ? "push" : "tower");
@@ -217,7 +221,7 @@ function holdTheGate(n) {
   const px = gx - 0.5 - (need * DOG_W + 1.5);
   a.ground(0, gx + 6, G).gate(gx, G, 6);
   a.plate(px, G, need, 0);
-  if (n === 1) a.crate(px - 5, G, 2, DOG_H, 1);
+  if (n === 1) a.step(px - 5, G);
   const s = gx + 6;
   a.ground(s, s + 3, G).ground(s + 3, s + 7, G + 2).spikes(s + 3, G + 2, 4).ground(s + 7, s + 12, G).ground(s + 12, 70, G);
   a.key(Math.min(66, s + 20), G);
@@ -289,8 +293,8 @@ function twoSwitches(n) {
   a.ground(0, k + 5, G).water(k + 5, k + 8, G + 3).ground(k + 8, k + 14, G).water(k + 14, k + 17, G + 3).ground(k + 17, w, G);
   a.gate(gx, G, 6);
   a.plate(pa, G, na, 0).plate(pb, G, nb, 0);
-  if (holders < 1) a.crate(pa - 3.5, G, 2, DOG_H, 1);
-  if (holders < 2) a.crate(pb - 3.5, G, 2, DOG_H, 1);
+  if (holders < 1) a.step(pa - 3.5, G);
+  if (holders < 2) a.step(pb - 3.5, G);
   a.spawn(5, G).door(1, G).key(k + 25, G);
   a.sign(pa - 1.5, G, "plate");
   a.deco("lamp", 10, G).deco("crates", pb - 3.5, G).deco("lamp", k + 21, G).deco("crates", w - 3, G);
@@ -299,54 +303,64 @@ function twoSwitches(n) {
 
 function nightBridge(n) {
   const w1 = team(n, 4);
-  const a = level("Night Bridge", 2, 96, 34);
+  const a = level("Night Bridge", 2, 122, 34);
   const G = 26;
-  a.ground(0, 34, G).ground(34, 40, G + 3).spikes(34, G + 3, 6).ground(40, 60, G);
-  a.ground(60, 66, G + 3).spikes(60, G + 3, 6).ground(66, 96, G);
-  a.crate(22, G, 6, 3, w1).crate(47, G, 6, 3, w1);
-  a.block(71, G - 2.5, 3, 1).spikes(75, G, 3).block(78, G - 2.5, 4, 1);
-  a.bell(94, G);
-  a.spawn(10, G).key(80, G - 2.5).door(88, G);
+  for (const p of [34, 60, 86]) a.ground(p, p + 6, G + 3).spikes(p, G + 3, 6);
+  a.ground(0, 34, G).ground(40, 60, G).ground(66, 86, G).ground(92, 122, G);
+  a.crate(22, G, 6, 3, w1).crate(47, G, 6, 3, w1).crate(73, G, 6, 3, w1);
+  a.block(97, G - 2.5, 3, 1).spikes(101, G, 3).block(104, G - 2.5, 4, 1);
+  a.bell(120, G);
+  a.spawn(10, G).key(106, G - 2.5).door(114, G);
   a.ghost(1, G - 9);
-  if (ghostsFor(n) > 1) a.ghost(95, G - 12);
+  if (ghostsFor(n) > 1) a.ghost(121, G - 16);
   a.sign(19, G, "team").sign(8, G, "look");
-  a.deco("lantern", 6, G).deco("bush", 30, G).deco("lantern", 44, G).deco("tree", 55, G).deco("lantern", 68, G).deco("bush", 85, G);
+  a.deco("lantern", 6, G).deco("bush", 30, G).deco("lantern", 44, G).deco("tree", 55, G).deco("lantern", 70, G).deco("tree", 81, G).deco("lantern", 94, G).deco("bush", 111, G);
   return a.L;
 }
 
 function dontLookAway(n) {
   const k = Math.max(1, helpers(n, 3));
   const H = ledge(k);
-  const a = level("Don't Look Away", 2, 74, 36);
+  const a = level("Don't Look Away", 2, 122, 36);
   const G = 30;
   const top = G - H;
-  a.ground(0, 74, G).block(40, top, 8, H);
-  if (n === 1) a.crate(34, G, 2, DOG_H, 1);
-  a.spawn(18, G).door(28, G).key(44, top);
+  const pits = [30, 53, 83, 106];
+  let x0 = 0;
+  for (const p of pits) {
+    a.ground(x0, p, G).ground(p, p + 4, G + 3).spikes(p, G + 3, 4);
+    x0 = p + 4;
+  }
+  a.ground(x0, 122, G).block(70, top, 4, 1);
+  if (n === 1) a.step(67.5, G);
+  a.spawn(18, G).key(72, top).door(117, G);
   const count = ghostsFor(n);
-  a.ghost(1, G - 8);
-  if (count > 1) a.ghost(73, G - 8);
-  if (count > 2) a.ghost(36, 2);
-  a.sign(16, G, "look").sign(37, G, n === 1 ? "push" : "tower");
-  a.deco("lantern", 10, G).deco("tree", 6, G).deco("lantern", 33, G).deco("lantern", 53, G).deco("tree", 66, G);
+  a.ghost(1, G - 8).ghost(121, G - 24);
+  if (count > 1) a.ghost(46, 2);
+  if (count > 2) a.ghost(96, 2);
+  a.sign(16, G, "look").sign(64, G, n === 1 ? "push" : "tower");
+  a.deco("lantern", 10, G).deco("tree", 6, G).deco("lantern", 39, G).deco("lantern", 92, G).deco("tree", 114, G);
   return a.L;
 }
 
 function towerOfBarks(n) {
   const k = Math.max(1, helpers(n, 4));
   const H = ledge(k);
-  const a = level("Tower of Barks", 2, 60, 38);
-  const G = 32;
-  const top = G - H;
-  a.ground(0, 60, G).block(32, top, 10, H);
-  for (let i = 0; i < k + 1; i++) a.block(42 + i * 2.5, top + (i + 1) * (H / (k + 2)), 2.5, H - (i + 1) * (H / (k + 2)));
-  if (n === 1) a.crate(22, G, 2, DOG_H, 1);
+  const a = level("Tower of Barks", 2, 72, 46);
+  const G = 40;
+  const P = ledge(3);
+  const U = G - P;
+  const top = U - H;
+  a.ground(0, 34, G).ground(34, 72, U).block(62, top, 10, H);
+  for (let i = 0; i < 4; i++) a.block(31.5 - i * 2.5, U + (i + 1) * (P / 5), 2.5, P - (i + 1) * (P / 5));
+  if (n === 1) a.step(55, U);
   a.bell(2, G);
-  a.spawn(5, G).door(12, G).key(37, top);
-  a.ghost(58, 3);
-  if (ghostsFor(n) > 2) a.ghost(58, G - 4);
-  a.sign(26, G, n === 1 ? "push" : "tower");
-  a.deco("lantern", 7, G).deco("tree", 18, G).deco("lantern", 28, G).deco("lantern", 57, G);
+  a.spawn(5, G).door(12, G).key(67, top);
+  const count = ghostsFor(n);
+  a.ghost(8, 2).ghost(48, 1);
+  if (count > 1) a.ghost(28, 3);
+  if (count > 2) a.ghost(38, 0);
+  a.sign(52, U, n === 1 ? "push" : "tower");
+  a.deco("lantern", 7, G).deco("tree", 18, G).deco("tree", 45, U).deco("lantern", 49, U);
   return a.L;
 }
 
@@ -355,25 +369,26 @@ function grandParade(n) {
   const need = Math.max(1, n - 1);
   const G = 30;
   const U = G - 5;
-  const gx = 78 + need * DOG_W + 2;
+  const gx = 88 + need * DOG_W + 2;
   const px = gx - 0.5 - (need * DOG_W + 1.5);
   const e = gx + 24;
   const a = level("Grand Parade", 2, e + 30, 40);
-  a.ground(0, 24, G).ground(24, 30, G + 3).spikes(24, G + 3, 6).ground(30, 46, G).crate(12, G, 6, 3, w1);
-  a.water(46, 62, G + 3).lift(46.5, G, 5, [[0, 0], [0, 0], [10, 0], [10, 0], [0, 0]], 8).ground(62, 68, G);
-  a.spring(64, G).ground(68, e, U);
+  a.ground(0, 24, G).ground(24, 30, G + 3).spikes(24, G + 3, 6).ground(30, 36, G).crate(12, G, 6, 3, w1);
+  a.ground(36, 40, G + 3).spikes(36, G + 3, 4).ground(40, 56, G);
+  a.water(56, 72, G + 3).lift(56.5, G, 5, [[0, 0], [0, 0], [10, 0], [10, 0], [0, 0]], 8).ground(72, 78, G);
+  a.spring(74, G).ground(78, e, U);
   a.plate(px, U, need, 0).gate(gx, U, 6);
-  if (n === 1) a.crate(px - 4, U, 2, DOG_H, 1);
-  a.block(gx + 1.5, U - 1, 1, 1).plate(gx + 2.5, U, 1, 0, 1).crate(gx + 7, U, 2, DOG_H, 1);
+  if (n === 1) a.step(px - 4, U);
+  a.block(gx + 1.5, U - 1, 1, 1).plate(gx + 2.5, U, 1, 0, 1).step(gx + 7, U);
   a.nap(gx + 10, e, U, gx + 16);
   a.ground(e, e + 4, U + 2).ground(e + 4, e + 30, G);
   a.bell(e + 27, G);
   a.key(gx + 20, U).door(e + 20, G);
   a.spawn(1, G);
   a.ghost(1, G - 14);
-  if (ghostsFor(n) > 1) a.ghost(e + 28, G - 14);
+  if (ghostsFor(n) > 1) a.ghost(e + 28, G - 24);
   a.sign(8, G, "team").sign(px - 2, U, "plate").sign(gx + 11, U, "shh");
-  a.deco("lantern", 5, G).deco("tree", 36, G).deco("lantern", 42, G).deco("lantern", 70, U).deco("tree", e + 8, G).deco("lantern", e + 14, G);
+  a.deco("lantern", 5, G).deco("tree", 46, G).deco("lantern", 52, G).deco("lantern", 80, U).deco("tree", e + 8, G).deco("lantern", e + 14, G);
   return a.L;
 }
 

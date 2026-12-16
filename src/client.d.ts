@@ -5,8 +5,12 @@ declare module "*/client/levels.js" {
     w: number;
     h: number;
   }
+  export interface Solid extends Rect {
+    ground?: number;
+  }
   export interface Crate extends Rect {
     weight: number;
+    home?: number;
   }
   export interface Plate extends Rect {
     need: number;
@@ -41,7 +45,7 @@ declare module "*/client/levels.js" {
     stage: string;
     w: number;
     h: number;
-    solids: Rect[];
+    solids: Solid[];
     spikes: Rect[];
     water: Rect[];
     crates: Crate[];

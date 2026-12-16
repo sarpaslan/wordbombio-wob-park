@@ -11,7 +11,7 @@ const LINK = 4;
 const TOUCH = 0.6;
 const HOLD = 60;
 export { PHYS };
-export const GHOST = { speed: 1.9, look: 11, high: 4.5, size: 1.2 };
+export const GHOST = { speed: 3, look: 11, high: 4.5, size: 1.2 };
 
 export const ANIM = { idle: 0, walk: 1, jump: 2, fall: 3, push: 4 };
 
@@ -274,7 +274,7 @@ function drop(c, spec, dir, w, L) {
     if (Math.min(c.x + spec.w, b.x + b.w) - Math.max(c.x, b.x) <= EPS) continue;
     if (b.y >= c.y - EPS && b.y < best) best = b.y;
   }
-  if (best === Infinity || best > L.h) {
+  if (best === Infinity || best > L.h || (spec.home && best > spec.y + spec.h + EPS)) {
     c.x = spec.x;
     c.y = spec.y + spec.h;
   } else c.y = best;

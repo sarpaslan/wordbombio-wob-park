@@ -74,7 +74,7 @@ The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and
 |---|---|
 | Sunny Meadow | 1-1 Hello, Park (run, jump, the key, the door and the DON'T PRESS button), 1-2 Puppy Pile (a tower to the key, under a beehive), 1-3 Heavy Lifting (a team crate into a spike pit), 1-4 Hold the Gate (switch holders and a runner, and a gate that squashes) |
 | Puddle Pier | 2-1 Ferry Ride (two ferries and a cat napping on the island), 2-2 Shh, Cat Nap (a spring over a rotten shortcut, then a team crate pushed past the cat without a single hop), 2-3 Up We Go (a tower on a rising lift), 2-4 Two Switches (split the pack across two switches that must both be held) |
-| Lantern Night | 3-1 Night Bridge (two team crates while ghosts creep up), 3-2 Don't Look Away (ghosts from both sides while the pack builds a tower), 3-3 Tower of Barks (the tallest tower, and a ghost drifting in over it), 3-4 Grand Parade (everything at once) |
+| Lantern Night | 3-1 Night Bridge (three team crates while ghosts creep up), 3-2 Don't Look Away (a long run over spike pits with ghosts closing in from both ends and from above, and a tower to the key), 3-3 Tower of Barks (ghosts drop from the sky while the pack climbs to the tallest tower, then heads back down to the door), 3-4 Grand Parade (everything at once) |
 
 The host picks **Trip** in the room settings: the whole park or one chapter, and **Hint signs** on or off. The results show how many times the pack popped, and whose fault it mostly was.
 

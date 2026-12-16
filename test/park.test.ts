@@ -326,7 +326,7 @@ describe("netcode", () => {
     });
   });
 
-  for (const [lv, n, trip] of [[4, 1, "pier"], [5, 1, "pier"], [6, 2, "pier"], [2, 1, "meadow"], [9, 2, "night"]] as const) {
+  for (const [lv, n, trip] of [[4, 1, "pier"], [5, 1, "pier"], [6, 2, "pier"], [2, 1, "meadow"], [10, 2, "night"]] as const) {
     for (const [lag, jitter] of [[100, 30], [300, 60], [500, 100]] as const) {
       it(`random play on level ${lv + 1} is never corrected at ${lag} ms, ${jitter} ms jitter`, () => {
         const t = park(n, trip);
@@ -471,8 +471,8 @@ describe("ghosts", () => {
     lagged(c, 300, 40);
     run(t, 1000);
     const d = dogOf(t, "s1");
-    t.game.world.set(g, { x: d.x - 6, y: d.y - 2 });
-    const x0 = d.x - 6;
+    t.game.world.set(g, { x: d.x - 10, y: d.y - 2 });
+    const x0 = d.x - 10;
     const fixes = c.world.stats.fixes;
     run(t, 1000);
     assert.ok(g.x > x0 + GHOST.speed * 0.6, `it crept from ${x0} to ${g.x}`);
@@ -483,27 +483,28 @@ describe("ghosts", () => {
     const x2 = g.x;
     run(t, 1500);
     assert.ok(Math.abs(g.x - x2) < 0.001, "a dog facing it freezes it");
+    const seen = c.world.entities.find((e) => e.kind === "ghost");
+    assert.ok(seen && Math.hypot(seen.x - g.x, seen.y - g.y) < 0.6, "and shows the ghost where it is");
     c.world.input.set("move", 1);
     run(t, 50);
     c.world.input.set("move", 0);
     run(t, 1000);
     assert.ok(g.x > x2 + 0.5, "and it creeps again once everyone looks away");
     assert.equal(c.world.stats.fixes - fixes, 0, "the own screen predicts it all");
-    const seen = c.world.entities.find((e) => e.kind === "ghost");
-    assert.ok(seen && Math.hypot(seen.x - g.x, seen.y - g.y) < 0.6, "and shows the ghost where it is");
   });
 
   it("can't be watched through a wall", () => {
     const t = park(1, "night");
-    skipTo(t, 9);
+    skipTo(t, 10);
     const L = levelOf(t.game.world.data);
     const g = t.game.world.all("ghost")[0];
     assert.ok(L && g);
-    const wall = L.solids.find((s) => s.w <= 10 && s.h > 3);
+    const wall = L.solids.find((s) => s.y + s.h < L.h && s.w >= 8 && s.h > 3);
     assert.ok(wall);
-    t.game.world.set(dogOf(t, "s1"), { x: wall.x - 3, y: 30, l: 0 });
-    t.game.world.set(g, { x: wall.x + wall.w + 2, y: 29 });
-    const x0 = wall.x + wall.w + 2;
+    const floor = wall.y + wall.h;
+    t.game.world.set(dogOf(t, "s1"), { x: wall.x - 3, y: floor, l: 0 });
+    t.game.world.set(g, { x: wall.x + 6, y: floor - 1.5 });
+    const x0 = wall.x + 6;
     run(t, 1000);
     assert.ok(g.x < x0 - 1, "it slipped closer behind the wall");
   });
@@ -619,6 +620,31 @@ describe("playing", () => {
       assert.ok(t.game.world.all("crate")[0].x > x0 + 2, `line ${order.join(", ")} moves it`);
     }
   });
+  it("a solo step crate pushed into a pit comes back to where it started", () => {
+    const t = park(1, "night");
+    skipTo(t, 9);
+    for (const g of t.game.world.all("ghost")) t.game.world.remove(g);
+    const L = levelOf(t.game.world.data);
+    const spec = L?.crates[0];
+    assert.ok(spec?.home);
+    t.game.world.set(dogOf(t, "s1"), { x: spec.x + spec.w + DOG_W / 2 + 0.01, y: spec.y + spec.h });
+    run(t, 300);
+    t.client("s1").world.input.set("move", -1);
+    let low = Infinity;
+    for (let ms = 0; ms < 8000; ms += 16) {
+      t.advance(16);
+      const c = t.game.world.all("crate")[0];
+      if (c.y > spec.y + spec.h + 0.01 || (low < spec.x - 5 && c.x > spec.x - 0.01)) break;
+      low = Math.min(low, c.x);
+    }
+    t.client("s1").world.input.set("move", 0);
+    run(t, 300);
+    const c = t.game.world.all("crate")[0];
+    assert.ok(low < spec.x - 8, "the crate was pushed all the way to the pit");
+    assert.equal(c.x, spec.x);
+    assert.equal(c.y, spec.y + spec.h);
+  });
+
 
   it("a plate holds its gate open only while enough dogs stand on it", () => {
     const t = park(3);
@@ -727,12 +753,12 @@ describe("found in play", () => {
   });
 
   it("a rider carried into a wall is knocked off and never ends up inside it", () => {
-    for (const lv of [9, 10]) {
-      const t = park(2, "night");
+    for (const [lv, trip] of [[1, "meadow"], [10, "night"]] as const) {
+      const t = park(2, trip);
       skipTo(t, lv);
       const L = levelOf(t.game.world.data);
       assert.ok(L);
-      const wall = L.solids.find((s) => s.w <= 10 && s.h > 3);
+      const wall = L.solids.find((s) => !s.ground && s.h >= DOG_H * 2 && L.solids.some((g) => g.ground && Math.abs(g.y - (s.y + s.h)) < 0.01 && g.x <= s.x - 4 && g.x + g.w >= s.x));
       assert.ok(wall);
       const base = dogOf(t, "s1");
       t.game.world.set(base, { x: wall.x - 4, y: wall.y + wall.h });
