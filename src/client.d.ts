@@ -96,7 +96,6 @@ declare module "*/client/world.js" {
   import type { Level, Spot } from "*/client/levels.js";
   export const TICK: number;
   export const PUSH_SPEED: number;
-  export const ZONE: number;
   export const ANIM: { idle: number; walk: number; jump: number; fall: number; push: number };
   export const PHYS: {
     SPEED: number;

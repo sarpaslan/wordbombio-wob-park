@@ -201,7 +201,7 @@ describe("netcode", () => {
       const fb = b.world.stats.fixes;
       a.world.input.set("move", 1);
       b.world.input.set("move", 1);
-      run(t, 9000, w);
+      run(t, 10000, w);
       a.world.input.set("move", 0);
       b.world.input.set("move", 0);
       run(t, 1500 + lag, w);
@@ -581,6 +581,20 @@ describe("playing", () => {
     t.client("s1").world.input.set("move", 1);
     run(t, 3000);
     assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "two dogs push it");
+  });
+
+  it("a teammate walking up behind only helps once it joins the push line", () => {
+    const t = park(2);
+    skipTo(t, 2);
+    const x0 = t.game.world.all("crate")[0].x;
+    t.game.world.set(dogOf(t, "s2"), { x: x0 - DOG_W / 2 - 0.01 });
+    t.game.world.set(dogOf(t, "s1"), { x: x0 - DOG_W / 2 - 6 });
+    t.client("s1").world.input.set("move", 1);
+    t.client("s2").world.input.set("move", 1);
+    run(t, 250);
+    assert.ok(Math.abs(t.game.world.all("crate")[0].x - x0) < 0.01, "a dog still walking up doesn't push");
+    run(t, 3000);
+    assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "once it reaches the line the two push it");
   });
 
   it("a plate holds its gate open only while enough dogs stand on it", () => {
