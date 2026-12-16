@@ -583,21 +583,28 @@ describe("playing", () => {
     assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "two dogs push it");
   });
 
-  it("a teammate still far behind doesn't count toward a crate's weight until it joins the line", () => {
-    const t = park(3);
-    skipTo(t, 2);
-    const L = levelOf(t.game.world.data);
-    assert.equal(L?.crates[0].weight, 3);
-    const x0 = t.game.world.all("crate")[0].x;
-    t.game.world.set(dogOf(t, "s1"), { x: x0 - DOG_W / 2 - 0.01 });
-    t.game.world.set(dogOf(t, "s2"), { x: x0 - DOG_W * 1.5 - 0.05 });
-    t.game.world.set(dogOf(t, "s3"), { x: x0 - DOG_W * 1.5 - 9 });
-    run(t, 600);
-    for (const sid of ["s1", "s2", "s3"]) t.client(sid).world.input.set("move", 1);
-    run(t, 250);
-    assert.ok(Math.abs(t.game.world.all("crate")[0].x - x0) < 0.01, "two dogs and one still walking up can't move it");
-    run(t, 3000);
-    assert.ok(t.game.world.all("crate")[0].x > x0 + 2, "once the third reaches the line the three push it");
+  it("a teammate still walking up doesn't count toward a crate's weight until it reaches the line", () => {
+    for (const lag of [0, 300]) {
+      const t = park(3);
+      skipTo(t, 2);
+      const L = levelOf(t.game.world.data);
+      assert.equal(L?.crates[0].weight, 3);
+      if (lag) for (const sid of ["s1", "s2", "s3"]) lagged(t.client(sid), lag, 40);
+      const x0 = t.game.world.all("crate")[0].x;
+      t.game.world.set(dogOf(t, "s1"), { x: x0 - DOG_W / 2 - 0.01 });
+      t.game.world.set(dogOf(t, "s2"), { x: x0 - DOG_W * 1.5 - 0.05 });
+      t.game.world.set(dogOf(t, "s3"), { x: x0 - DOG_W * 2.5 - 3 });
+      run(t, 600);
+      for (const sid of ["s1", "s2", "s3"]) t.client(sid).world.input.set("move", 1);
+      let gap = Infinity;
+      for (let ms = 0; ms < 4000 && t.game.world.all("crate")[0].x < x0 + 0.01; ms += 16) {
+        gap = dogOf(t, "s2").x - dogOf(t, "s3").x - DOG_W;
+        t.advance(16);
+      }
+      assert.ok(gap < 0.7, `with ${lag} ms lag the crate waited for the third dog, which was ${gap.toFixed(2)} tiles back when it moved`);
+      run(t, 3000);
+      assert.ok(t.game.world.all("crate")[0].x > x0 + 2, `with ${lag} ms lag the three push it once the line is full`);
+    }
   });
 
   it("a full push line moves a heavy crate whatever order the dogs lined up in", () => {

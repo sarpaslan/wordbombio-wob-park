@@ -8,6 +8,8 @@ const BUFFER = 7;
 const HALF = DOG_W / 2;
 const ROW = 0.75;
 const LINK = 4;
+const TOUCH = 0.6;
+const HOLD = 60;
 export { PHYS };
 export const GHOST = { speed: 1.9, look: 11, high: 4.5, size: 1.2 };
 
@@ -226,7 +228,7 @@ function gather(me, w, L, x, y) {
   }
 }
 
-function helpersBehind(me, dir, y, x, weight) {
+function helpersBehind(me, dir, y, x, weight, link) {
   const want = dir > 0 ? 1 : 2;
   let back = dir > 0 ? x - HALF : x + HALF;
   let n = 0;
@@ -238,7 +240,7 @@ function helpersBehind(me, dir, y, x, weight) {
       if (b.type !== DOG || b.rider || b.e.ps !== want) continue;
       if (Math.abs(b.y + b.h - y) > ROW) continue;
       const gap = dir > 0 ? back - (b.x + b.w) : b.x - back;
-      if (gap < -0.4 || gap > LINK || gap >= best) continue;
+      if (gap < -0.6 || gap > link || gap >= best) continue;
       near = b;
       best = gap;
     }
@@ -500,7 +502,8 @@ function stepDog(me, input, w) {
       if (b.type === DOG || b.type === CRATE) pushing = move === dir;
       if (b.type === CRATE && move === dir && grounded && gap <= EPS) {
         const spec = L.crates[b.e.i];
-        if (spec && 1 + helpersBehind(me, dir, y, x, spec.weight) >= spec.weight) {
+        const link = b.e.mt && w.tick - b.e.mt <= HOLD ? LINK : TOUCH;
+        if (spec && 1 + helpersBehind(me, dir, y, x, spec.weight, link) >= spec.weight) {
           pushed = b;
           continue;
         }
@@ -536,6 +539,7 @@ function stepDog(me, input, w) {
       if (free) {
         const c = pushed.e;
         c.x += dir * step;
+        c.mt = w.tick;
         pushed.x = c.x;
         drop(c, L.crates[c.i], dir, w, L);
         allow = step;
@@ -705,7 +709,7 @@ export default {
       slack: 0.4,
       step: stepDog,
     },
-    crate: { fields: { i: "u8" } },
+    crate: { fields: { i: "u8", mt: "int" } },
     key: {},
     door: { fields: { op: "flag" } },
     ghost: { fields: { i: "u8" } },
