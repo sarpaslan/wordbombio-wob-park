@@ -25,7 +25,10 @@ let ratio = 1;
 let S = 4;
 let S0 = 4;
 let padPx = 0;
-let zoomAt = 0;
+let zoomGoal = 4;
+let roomySince = 0;
+let focusX = 0;
+let focusY = 0;
 let viewW = 0;
 let viewH = 0;
 let padArt = 0;
@@ -122,10 +125,10 @@ function resize() {
   S0 = Math.max(2, Math.floor(Math.min(cw / (across * TILE), ch / (13 * TILE))));
   const shown = getComputedStyle(pad).display !== "none";
   padPx = shown ? (cssH - pad.getBoundingClientRect().top + 6) * ratio : 0;
+  zoomGoal = S0;
   setScale(S0);
   g.imageSmoothingEnabled = false;
   setTagHeight(Math.max(16 * ratio, Math.min(26 * ratio, 7 * S0)));
-  skyKey = "";
   snapCam = true;
 }
 
@@ -134,7 +137,6 @@ function setScale(next) {
   viewW = cw / S;
   viewH = ch / S;
   padArt = padPx / S;
-  skyKey = "";
 }
 
 function touchPad() {
@@ -227,16 +229,16 @@ function needImg(need, have) {
 }
 
 function ensureSky() {
-  const key = `${theme}|${Math.ceil(viewW)}|${Math.ceil(viewH)}`;
+  const key = `${theme}|${S0}|${cw}|${ch}`;
   if (key === skyKey) return;
   skyKey = key;
-  sky = skyArt(theme, Math.ceil(viewW) + 1, Math.ceil(viewH) + 1);
+  sky = skyArt(theme, Math.ceil(cw / S0) + 1, Math.ceil(ch / S0) + 1);
 }
 
 function visOf(e) {
   let v = vis.get(e.id);
   if (!v) {
-    v = { dist: 0, lx: e.x, ly: e.y, sx: e.x, sy: e.y, air: false, landAt: -1e9, showY: e.y, vy: 0, falling: false, push: 0, lastPush: 0 };
+    v = { dist: 0, lx: e.x, ly: e.y, sx: e.x, sy: e.y, gy: e.y, air: false, landAt: -1e9, showY: e.y, vy: 0, falling: false, push: 0, lastPush: 0 };
     vis.set(e.id, v);
   }
   return v;
@@ -258,73 +260,82 @@ function follow(dt, now) {
   let y1 = -Infinity;
   let n = 0;
   for (const e of world.entities) {
-    if (e.kind !== "dog" || e.fields.in || e.fields.dd) continue;
+    if (e.kind !== "dog" || e.fields.in || e.fields.dd || unplaced(e)) continue;
     const v = vis.get(e.id);
     const x = v && !e.mine ? v.sx : e.x;
-    const y = v && !e.mine ? v.sy : e.y;
+    const y = v ? v.gy : e.y;
     x0 = Math.min(x0, x);
     x1 = Math.max(x1, x);
     y0 = Math.min(y0, y - DOG_H);
     y1 = Math.max(y1, y);
     n++;
   }
+  const avail = Math.max(40, ch - padPx);
   let tx = L.spawn.x;
   let ty = L.spawn.y;
   if (death) {
     tx = death.cx;
     ty = death.cy;
   } else if (n) {
+    const minS = Math.max(2, Math.ceil(S0 / 2));
+    const room = (s, mx, my) => (x1 - x0 + mx) * TILE * s <= cw && (y1 - y0 + my) * TILE * s <= avail;
     let fit = S0;
-    const minS = Math.max(2, S0 - 2);
-    const wide = (x1 - x0 + 10) * TILE;
-    const tall = (y1 - y0 + 7) * TILE;
-    while (fit > minS && (wide * fit > cw || tall * fit > ch - padPx)) fit--;
-    const fits = wide * fit <= cw && tall * fit <= ch - padPx;
-    if (fit < S) {
-      setScale(fit);
-      zoomAt = now;
-    } else if (fit > S && now - zoomAt > 900) {
-      const roomy = (x1 - x0 + 16) * TILE * fit <= cw && (y1 - y0 + 10) * TILE * fit <= ch - padPx;
-      if (roomy) {
-        setScale(fit);
-        zoomAt = now;
+    while (fit > minS && !room(fit, 10, 7)) fit--;
+    if (fit < zoomGoal) {
+      zoomGoal = fit;
+      roomySince = 0;
+    } else if (fit > zoomGoal && room(zoomGoal + 1, 16, 10)) {
+      if (!roomySince) roomySince = now;
+      else if (now - roomySince > 1000) {
+        zoomGoal++;
+        roomySince = 0;
       }
-    }
-    if (fits || !me || me.fields.in || me.fields.dd) {
-      tx = (x0 + x1) / 2;
-      ty = (y0 + y1) / 2 + DOG_H / 2;
-    } else {
-      tx = me.x;
-      ty = me.y;
-    }
+    } else roomySince = 0;
+    tx = (x0 + x1) / 2;
+    ty = (y0 + y1) / 2 + DOG_H / 2;
   } else if (L.door) {
     tx = L.door.x + 1;
     ty = L.door.y + L.door.h;
   }
+  if (snapCam) setScale(zoomGoal);
+  else if (S !== zoomGoal) {
+    const k = 1 - Math.exp(-dt / (zoomGoal < S ? 150 : 260));
+    const next = S + (zoomGoal - S) * k;
+    setScale(Math.abs(zoomGoal - next) < 0.004 ? zoomGoal : next);
+  }
   const usable = Math.max(40, viewH - padArt);
-  let gx = tx * TILE - viewW / 2;
-  let gy = (ty - 1.5) * TILE - usable * 0.55;
   const LW = L.w * TILE;
   const LH = L.h * TILE;
-  gx = LW <= viewW ? (LW - viewW) / 2 : Math.max(0, Math.min(LW - viewW, gx));
-  gy = Math.min(LH - usable, gy);
+  let gx = tx * TILE;
+  let gy = (ty - 1.5) * TILE;
+  if (!death && me && !me.fields.in && !me.fields.dd && !unplaced(me)) {
+    const mx = me.x * TILE;
+    const my = me.y * TILE;
+    const side = Math.min(5 * TILE, viewW * 0.3);
+    gx = Math.max(mx - viewW / 2 + side, Math.min(mx + viewW / 2 - side, gx));
+    const top = Math.min(4 * TILE, usable * 0.25);
+    const bottom = Math.min(2 * TILE, usable * 0.15);
+    gy = Math.min(my - DOG_H * TILE + usable * 0.55 - top, Math.max(my - usable * 0.45 + bottom, gy));
+  }
+  gx = LW <= viewW ? LW / 2 : Math.max(viewW / 2, Math.min(LW - viewW / 2, gx));
+  gy = Math.min(LH - usable * 0.45, gy);
   if (snapCam) {
-    camX = gx;
-    camY = gy;
+    focusX = gx;
+    focusY = gy;
     snapCam = false;
   } else {
-    const kx = 1 - Math.exp(-dt / 110);
-    const ky = 1 - Math.exp(-dt / 160);
-    camX += (gx - camX) * kx;
-    camY += (gy - camY) * ky;
+    focusX += (gx - focusX) * (1 - Math.exp(-dt / 110));
+    focusY += (gy - focusY) * (1 - Math.exp(-dt / 160));
   }
+  camX = LW <= viewW ? (LW - viewW) / 2 : Math.max(0, Math.min(LW - viewW, focusX - viewW / 2));
+  camY = Math.min(LH - usable, focusY - usable * 0.55);
   camPx = Math.round(camX * S);
   camPy = Math.round(camY * S);
 }
 
 function drawBackdrop(now) {
   ensureSky();
-  g.drawImage(sky, 0, 0, sky.width * S, sky.height * S);
+  g.drawImage(sky, 0, 0, sky.width * S0, sky.height * S0);
   const ground = L.spawn.y * TILE;
   const base = ground - Math.min(L.h * TILE - viewH, Math.max(0, ground - viewH * 0.6));
   const lift = Math.max(-40, Math.min(60, base - camY - viewH * 0.6));
@@ -577,13 +588,14 @@ function drawEntities(now, dt) {
     v.air = air;
     v.dist += Math.abs(e.x - v.lx);
     v.lx = e.x;
-    if (e.mine || Math.hypot(e.x - v.sx, e.y - v.sy) < 0.3 || Math.hypot(e.x - v.sx, e.y - v.sy) > 8) {
+    if (e.mine || Math.hypot(e.x - v.sx, e.y - v.sy) < 0.02 || Math.hypot(e.x - v.sx, e.y - v.sy) > 8) {
       v.sx = e.x;
       v.sy = e.y;
     } else {
       v.sx += (e.x - v.sx) * k;
       v.sy += (e.y - v.sy) * k;
     }
+    if (!air) v.gy = v.sy;
     if (!air && !death) blit(shadowImg, v.sx * TILE - 7, v.sy * TILE - 1);
   }
   if (death) drawDeath(now);
@@ -1166,6 +1178,8 @@ function frame(now) {
       vis.clear();
       death = null;
       keyHolder = -1;
+      zoomGoal = S0;
+      roomySince = 0;
       setScale(S0);
     }
   }
