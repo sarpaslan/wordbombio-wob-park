@@ -1,89 +1,74 @@
-import { COLORS } from "./sprites.js";
+import { COLORS, dogSheet } from "./sprites.js";
+import { INK } from "./art.js";
 
 const tags = new Map();
 let height = 0;
 
-function shade(hex, k) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.round(((n >> 16) & 255) * k);
-  const g = Math.round(((n >> 8) & 255) * k);
-  const b = Math.round((n & 255) * k);
-  return `rgb(${r},${g},${b})`;
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif';
+const FACE = [3, 1, 12, 12];
+
+function notched(g, x, y, w, h, u) {
+  g.fillRect(x + u, y, w - u * 2, h);
+  g.fillRect(x, y + u, w, h - u * 2);
 }
 
 function render(t) {
-  const h = height;
-  const pad = Math.round(h * 0.18);
-  const av = h - pad * 2;
-  const font = Math.max(9, Math.round(h * 0.5));
+  const u = Math.max(2, Math.round(height / 8));
+  const H = u * 8;
+  const av = u * 6;
+  const font = Math.round(u * 4.4);
   const c = t.canvas;
   const g = c.getContext("2d");
-  g.font = `700 ${font}px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif`;
+  g.font = `700 ${font}px ${FONT}`;
   const name = t.name.length > 18 ? `${t.name.slice(0, 17)}...` : t.name;
   const tw = Math.ceil(g.measureText(name).width);
-  const w = pad + av + pad + tw + pad + 2;
+  const w = u + av + u * 2 + tw + u * 3;
   c.width = w;
-  c.height = h + Math.round(h * 0.3);
-  g.font = `700 ${font}px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif`;
-  g.textBaseline = "middle";
-  const edge = Math.max(2, Math.round(h * 0.09));
+  c.height = H + u * 2;
   const col = COLORS[t.slot % COLORS.length];
-  g.fillStyle = t.mine ? "#ffffff" : col;
-  roundRect(g, 0, 0, w, h, Math.round(h * 0.28));
-  g.fill();
-  g.fillStyle = "rgba(29,31,51,0.92)";
-  roundRect(g, edge, edge, w - edge * 2, h - edge * 2, Math.round(h * 0.2));
-  g.fill();
-  const tip = Math.round(h * 0.3);
-  g.fillStyle = t.mine ? "#ffffff" : col;
-  g.beginPath();
-  g.moveTo(w / 2 - tip, h - 1);
-  g.lineTo(w / 2 + tip, h - 1);
-  g.lineTo(w / 2, h + tip - 1);
-  g.closePath();
-  g.fill();
-  const ax = pad;
-  const ay = pad;
-  g.fillStyle = shade(col, 0.75);
-  roundRect(g, ax, ay, av, av, Math.round(av * 0.3));
-  g.fill();
+  g.fillStyle = col;
+  notched(g, 0, 0, w, H, u);
+  const mid = Math.round(w / 2 / u) * u;
+  g.fillRect(mid - u * 2, H, u * 4, u);
+  g.fillRect(mid - u, H + u, u * 2, u);
+  g.fillStyle = INK;
+  notched(g, u, u, w - u * 2, H - u * 2, u);
+  g.fillRect(mid - u, H - u, u * 2, u);
+  g.fillRect(mid - u, H, u * 2, u);
+  const ax = u;
+  const ay = u;
+  g.fillStyle = col;
+  g.fillRect(ax, ay, av, av);
   if (t.img && t.img.complete && t.img.naturalWidth > 0) {
-    g.save();
-    roundRect(g, ax, ay, av, av, Math.round(av * 0.3));
-    g.clip();
     const s = Math.max(av / t.img.naturalWidth, av / t.img.naturalHeight);
     const iw = t.img.naturalWidth * s;
     const ih = t.img.naturalHeight * s;
+    g.save();
+    g.beginPath();
+    g.rect(ax, ay, av, av);
+    g.clip();
     g.imageSmoothingEnabled = true;
     g.drawImage(t.img, ax + (av - iw) / 2, ay + (av - ih) / 2, iw, ih);
     g.restore();
   } else {
-    g.fillStyle = "#1d1f33";
-    g.font = `800 ${Math.round(av * 0.6)}px system-ui, sans-serif`;
-    g.textAlign = "center";
-    g.fillText(Array.from(t.name)[0] || "?", ax + av / 2, ay + av / 2 + 1);
-    g.textAlign = "left";
-    g.font = `700 ${font}px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif`;
+    const k = Math.max(1, Math.floor(av / FACE[2]));
+    const fw = FACE[2] * k;
+    const fh = FACE[3] * k;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(dogSheet(col).canvas, FACE[0], FACE[1], FACE[2], FACE[3], ax + Math.round((av - fw) / 2), ay + Math.round((av - fh) / 2), fw, fh);
   }
+  g.fillStyle = INK;
+  g.fillRect(ax, ay, u, u);
+  g.fillRect(ax + av - u, ay, u, u);
+  g.fillRect(ax, ay + av - u, u, u);
+  g.fillRect(ax + av - u, ay + av - u, u, u);
+  g.font = `700 ${font}px ${FONT}`;
+  g.textBaseline = "middle";
   g.fillStyle = "#ffffff";
-  g.fillText(name, ax + av + pad, h / 2 + 1);
+  g.fillText(name, ax + av + u * 2, H / 2 + Math.round(u / 3));
   t.w = w;
-  t.h = h;
+  t.h = H;
   t.dirty = false;
-}
-
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.lineTo(x + w - r, y);
-  g.quadraticCurveTo(x + w, y, x + w, y + r);
-  g.lineTo(x + w, y + h - r);
-  g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  g.lineTo(x + r, y + h);
-  g.quadraticCurveTo(x, y + h, x, y + h - r);
-  g.lineTo(x, y + r);
-  g.quadraticCurveTo(x, y, x + r, y);
-  g.closePath();
 }
 
 export function setTagHeight(h) {
