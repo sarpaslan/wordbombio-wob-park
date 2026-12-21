@@ -325,7 +325,9 @@ function moveGhosts(me, w, L, x, y) {
         dy = AY;
       }
       if (!watched && sees(L, dx, dy, d.l, gh.x, gh.y)) watched = true;
-      const dist = Math.hypot(dx - gh.x, dy - 0.75 - gh.y);
+      const ox = dx - gh.x;
+      const oy = dy - 0.75 - gh.y;
+      const dist = Math.sqrt(ox * ox + oy * oy);
       if (dist < best - 1e-9 || (Math.abs(dist - best) <= 1e-9 && nearest !== null && d.id < nearest)) {
         best = dist;
         nearest = d.id;

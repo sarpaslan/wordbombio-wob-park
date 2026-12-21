@@ -1,4 +1,4 @@
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createTestGame } from "@wordbombio/sdk/testing";
 import def, { levelOf, GHOST } from "../client/world.js";
@@ -8,6 +8,12 @@ import { Park, options, PHASE, LEVEL_PTS, DEATH_MS, type ParkGame } from "../src
 
 type Trip = "all" | "meadow" | "pier" | "night";
 
+const played: { errors: readonly Error[] }[] = [];
+
+afterEach(() => {
+  for (const t of played.splice(0)) assert.deepEqual(t.errors.map((e) => e.message), []);
+});
+
 function park(players: number, trip: Trip = "all") {
   const t = createTestGame(
     (game: ParkGame) => {
@@ -15,6 +21,7 @@ function park(players: number, trip: Trip = "all") {
     },
     { world: def, options: { defs: options, values: { trip } }, players: Array.from({ length: players }, (_, i) => ({ name: `P${i + 1}` })) },
   );
+  played.push(t);
   t.start();
   t.advance(300);
   return t;
@@ -750,6 +757,8 @@ describe("found in play", () => {
       }
       assert.ok(Number.isFinite(d.x) && Math.abs(d.y) < 100, `sane position ${d.x}, ${d.y}`);
     }
+    played.pop();
+    assert.equal(t.errors.length, 1, "only the loop set by hand is refused");
   });
 
   it("a rider carried into a wall is knocked off and never ends up inside it", () => {
