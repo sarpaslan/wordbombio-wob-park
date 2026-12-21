@@ -67,6 +67,7 @@ The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and
 - Red switches show how many dogs must stand on them. A gate opens only while all of its switches are held, and it slams shut on whoever is underneath when a holder steps off.
 - Shh: a sleeping cat wakes if anyone jumps near it. Walk through quietly.
 - Ghosts creep after the nearest dog while nobody looks at them, and freeze while any dog faces them. Someone has to watch the back.
+- Click or tap a friend's name tag to open their Word Bomb profile.
 - Mischief for friends: a big DON'T PRESS button, a beehive that hates hops, a rotten plank that looks like a shortcut, and a bell that wakes the night. A careful pack just walks past.
 
 ## The park
@@ -91,7 +92,7 @@ A chapter counts only when the same pack cleared all four levels: a skipped leve
 - Options: the trip and the hint signs (`def.options`, `game.options`, `wb.options`).
 - Buttons in Word Bomb's bar (`wb.setButtons`): restart level, name tags on or off, and skip level.
 - Popups: `wb.confirm` to ask the pack to restart or skip, and `wb.ask` toasts for everyone else to vote, with the asker's avatar.
-- `wb.avatar(sid)` and `wb.players` for the name tags with avatar pictures over every dog.
+- `wb.avatar(sid)` and `wb.players` for the name tags with avatar pictures over every dog, and `wb.profile(sid)` when one is clicked.
 - The game's own music file looped with `wb.playLoop(file, { volume, start, end })`: a quick platformer arrangement of Word Bomb's theme. Word Bomb's own sounds (`wb.playSound`) for deaths, next to the game's own effects played at `wb.volume`.
 - Leaderboards (`bot.boards`): the fastest clear of each chapter, alone and by pack size.
 - Results: `game.end({ ranking, outcome: "win", scores })` with points for cleared levels.

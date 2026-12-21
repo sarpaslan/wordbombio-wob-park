@@ -93,6 +93,9 @@ const pack = [];
 const tagSlots = [];
 for (let i = 0; i < 16; i++) tagSlots.push({ x: 0, y: 0, w: 0, h: 0, t: null, side: 0, mine: false });
 const stackOrder = [];
+const names = [];
+let nameCount = 0;
+const mouse = { x: 0, y: 0, on: false };
 
 function sheet(slot) {
   const i = slot % COLORS.length;
@@ -844,10 +847,68 @@ function drawTags(now) {
   for (let i = 0; i < n; i++) if (tagSlots[i].mine) drawTag(tagSlots[i]);
 }
 
+function nameSpot(sid, x, y, w, h) {
+  let n = names[nameCount];
+  if (!n) {
+    n = { sid: "", x: 0, y: 0, w: 0, h: 0 };
+    names[nameCount] = n;
+  }
+  n.sid = sid;
+  n.x = x;
+  n.y = y;
+  n.w = w;
+  n.h = h;
+  nameCount++;
+}
+
+function nameAt(clientX, clientY) {
+  if (typeof wb.profile !== "function" || !document.hasFocus()) return "";
+  const x = clientX * ratio;
+  const y = clientY * ratio;
+  if (y > ch - padPx) return "";
+  for (let i = nameCount - 1; i >= 0; i--) {
+    const n = names[i];
+    if (x < n.x || x > n.x + n.w || y < n.y || y > n.y + n.h) continue;
+    return wb.me && wb.me.sid === n.sid ? "" : n.sid;
+  }
+  return "";
+}
+
+function nameClicks() {
+  let press = null;
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      const sid = e.target === view && e.button === 0 ? nameAt(e.clientX, e.clientY) : "";
+      press = sid ? { sid, id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+    },
+    true,
+  );
+  view.addEventListener("pointerup", (e) => {
+    const p = press;
+    if (!p || p.id !== e.pointerId) return;
+    press = null;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 12) wb.profile(p.sid);
+  });
+  view.addEventListener("pointercancel", () => (press = null));
+  view.addEventListener("pointermove", (e) => {
+    mouse.on = e.pointerType === "mouse";
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  view.addEventListener("pointerleave", () => (mouse.on = false));
+}
+
+function showCursor() {
+  const next = mouse.on && nameAt(mouse.x, mouse.y) ? "pointer" : "";
+  if (view.style.cursor !== next) view.style.cursor = next;
+}
+
 function drawTag(s) {
   const t = s.t;
   const x = Math.max(2, Math.min(cw - s.w - 2, s.x));
   const y = Math.max(2, s.y);
+  nameSpot(t.sid, x, y, t.w, t.h);
   if (s.side === 0) g.drawImage(t.canvas, x, y);
   else g.drawImage(t.canvas, 0, 0, t.w, t.h, x, y, t.w, t.h);
 }
@@ -987,7 +1048,9 @@ function finishCard(state, k) {
   blitHud(hud.total.oops, rx, row + 2 * k, k);
   rx += hud.total.oops.width * k + 6 * k;
   if (tw) {
-    g.drawImage(tag.canvas, Math.round(rx), Math.round(row + 5 * k - tag.h / 2));
+    const ty = Math.round(row + 5 * k - tag.h / 2);
+    g.drawImage(tag.canvas, Math.round(rx), ty);
+    nameSpot(hud.total.worst, rx, ty, tag.w, tag.h);
     blitHud(hud.total.worstN, rx + tag.w + 3 * k, row + 2 * k, k);
   }
 }
@@ -1165,6 +1228,7 @@ function cue(c) {
 function frame(now) {
   const dt = lastNow ? Math.min(100, now - lastNow) : 16;
   lastNow = now;
+  nameCount = 0;
   world.update(now);
   const d = world.data;
   if (d !== data) {
@@ -1218,6 +1282,7 @@ function frame(now) {
   drawTags(now);
   drawOffscreen();
   drawHud(now);
+  showCursor();
   requestAnimationFrame(frame);
 }
 
@@ -1234,6 +1299,7 @@ async function main() {
     if (e.code === "KeyR" && !e.repeat) restarting();
   });
   touchPad();
+  nameClicks();
   focusHint();
   initSound();
   buttons();
