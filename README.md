@@ -80,7 +80,7 @@ The host picks **Trip** in the room settings: the whole park or one chapter, and
 
 ## SDK features it uses
 
-- Real-time worlds (`bot.mode({ world })`, `wb.world`): a predicted `step` for dogs, held changes for crates, keys, ghosts and the door, `parent` for riding dogs, crates and lifts, a computed `at` kind for lifts and ferries, cues for sounds and effects, and `world.data` for the level and for team restarts scheduled on a world tick, so every screen restarts on the same tick with no corrections.
+- Real-time worlds (`bot.mode({ world })`, `wb.world`): a predicted `step` for dogs that never rests (`awake`), held changes for crates, keys, ghosts and the door, `parent` for riding dogs, crates and lifts, a computed `at` kind for lifts and ferries, cues for sounds and effects, and `world.data` for the level and for team restarts scheduled on a world tick, so every screen restarts on the same tick with no corrections.
 - Options: the trip and the hint signs (`def.options`, `game.options`, `wb.options`).
 - Buttons in Word Bomb's bar (`wb.setButtons`): restart level, name tags on or off, and skip level.
 - Popups: `wb.confirm` to ask the pack to restart or skip, and `wb.ask` toasts for everyone else to vote, with the asker's avatar.

@@ -258,7 +258,7 @@ describe("netcode", () => {
       const b = t.client("s2");
       const crate = t.game.world.all("crate")[0];
       t.game.world.set(dogOf(t, "s2"), { x: crate.x - 1, y: 24 });
-      t.game.world.set(dogOf(t, "s1"), { x: crate.x - 3.2, y: 24 });
+      t.game.world.set(dogOf(t, "s1"), { x: crate.x - 2.8, y: 24 });
       lagged(a, lag, jitter);
       lagged(b, lag, jitter);
       const oops = oopsCount(t);

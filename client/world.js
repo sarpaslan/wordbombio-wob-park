@@ -404,7 +404,6 @@ function unstick(x, y) {
 function stepDog(me, input, w) {
   const L = levelOf(w.data);
   if (!L) return;
-  me.tk = (me.tk + 1) & 255;
   const D = w.data;
   if (typeof D.run === "number" && me.rs !== D.run && w.tick >= D.at) {
     resetDog(me, w, L, D.run);
@@ -707,8 +706,10 @@ export default {
   kinds: {
     dog: {
       fields: { c: "u8", a: "u8", l: "flag", in: "flag", ps: "u8", jh: "flag", dd: "u8" },
-      own: { vx: "num", vy: "num", gr: "flag", co: "u8", bu: "u8", bo: "flag", rs: "u8", tk: "u8", ex: "flag" },
+      own: { vx: "num", vy: "num", gr: "flag", co: "u8", bu: "u8", bo: "flag", rs: "u8", ex: "flag" },
       slack: 0.4,
+      awake: true,
+
       step: stepDog,
     },
     crate: { fields: { i: "u8", mt: "int" } },
