@@ -1,6 +1,7 @@
 import type { HostedGame, HostedPlayer, HostWorld } from "@wordbombio/sdk";
 import { CAUSES, LEVEL_COUNT, PER_CHAPTER } from "../client/levels.js";
 import { levelOf, spawnSpot, inCycle, TICK } from "../client/world.js";
+import { saveTime, type Scores } from "./times.js";
 
 export const options = {
   trip: {
@@ -56,9 +57,10 @@ export class Park {
   private readonly world: HostWorld<ParkData>;
   private readonly slots = new Map<string, number>();
   private moving = false;
+  private readonly chapter = { ms: 0, whole: false };
   private readonly spots = new Map<number, { x: number; y: number }>();
 
-  constructor(private readonly game: ParkGame) {
+  constructor(private readonly game: ParkGame, private readonly scores: Scores) {
     this.world = game.world;
     game.on("start", () => this.begin());
     game.on("stop", () => this.clear());
@@ -113,6 +115,10 @@ export class Park {
     s.n = n;
     s.at = this.game.now();
     s.tries = 0;
+    if (lv % PER_CHAPTER === 0) {
+      this.chapter.ms = 0;
+      this.chapter.whole = true;
+    }
     this.fresh();
   }
 
@@ -164,12 +170,14 @@ export class Park {
     let slot = 0;
     while (taken.has(slot)) slot++;
     this.slots.set(player.sid, slot);
+    this.chapter.whole = false;
     this.game.state.pts[player.sid] ??= 0;
     if (this.game.state.phase === PHASE.play && !this.moving) this.spawnDog(player.sid, slot);
   }
 
   private unseat(sid: string): void {
     if (!this.slots.delete(sid)) return;
+    this.chapter.whole = false;
     this.world.drop(sid);
     const s = this.game.state;
     if (s.skip.includes(sid)) s.skip = s.skip.filter((v) => v !== sid);
@@ -248,17 +256,22 @@ export class Park {
     const lv = this.world.data.lv;
     if (won) {
       for (const sid of this.slots.keys()) s.pts[sid] = (s.pts[sid] ?? 0) + LEVEL_PTS;
-    }
+      this.chapter.ms += this.game.now() - s.at;
+    } else this.chapter.whole = false;
     s.skip = [];
     s.redo = [];
     const next = lv + 1;
+    const chapterEnd = next % PER_CHAPTER === 0;
+    if (chapterEnd && this.chapter.whole) {
+      const pack = this.seated().filter((p) => this.slots.has(p.sid));
+      saveTime(this.scores, Math.floor(lv / PER_CHAPTER), pack, this.chapter.ms);
+    }
     if (next >= s.last) {
       s.phase = PHASE.finish;
       this.game.after(FINISH_MS, () => this.finish());
       return;
     }
     s.phase = PHASE.clear;
-    const chapterEnd = next % PER_CHAPTER === 0;
     this.game.after(chapterEnd ? CHAPTER_MS : CLEAR_MS, () => this.load(next));
   }
 

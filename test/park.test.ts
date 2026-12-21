@@ -4,9 +4,17 @@ import { createTestGame } from "@wordbombio/sdk/testing";
 import def, { levelOf, GHOST } from "../client/world.js";
 import { buildLevel, LEVEL_COUNT, PER_CHAPTER, CHAPTERS, CAUSES, DOG_H, DOG_W, JUMP, ledge } from "../client/levels.js";
 import { decoProblems } from "./deco.js";
+import { boards } from "../src/times.js";
 import { Park, options, PHASE, LEVEL_PTS, DEATH_MS, type ParkGame } from "../src/park.js";
 
 type Trip = "all" | "meadow" | "pier" | "night";
+
+interface Saved {
+  board: string;
+  variant?: string;
+  user: string;
+  ms: number;
+}
 
 const played: { errors: readonly Error[] }[] = [];
 
@@ -14,10 +22,15 @@ afterEach(() => {
   for (const t of played.splice(0)) assert.deepEqual(t.errors.map((e) => e.message), []);
 });
 
-function park(players: number, trip: Trip = "all") {
+function park(players: number, trip: Trip = "all", saved: Saved[] = []) {
   const t = createTestGame(
     (game: ParkGame) => {
-      new Park(game);
+      new Park(game, {
+        submit(board, player, ms, { variant } = {}) {
+          saved.push({ board, variant, user: typeof player === "string" ? player : player.userId, ms });
+          return Promise.resolve("saved");
+        },
+      });
     },
     { world: def, options: { defs: options, values: { trip } }, players: Array.from({ length: players }, (_, i) => ({ name: `P${i + 1}` })) },
   );
@@ -961,3 +974,103 @@ describe("the doghouse", () => {
   });
 });
 
+describe("the leaderboards", () => {
+  const board = (id: string) => boards.find((b) => b.id === id);
+
+  function clear(t: Game, ms: number) {
+    for (const g of t.game.world.all("ghost")) t.game.world.remove(g);
+    const left = t.game.state.at + ms - t.game.now();
+    t.advance(left - 100);
+    for (const d of t.game.world.all("dog")) t.game.world.set(d, { in: 1 });
+    t.advance(300);
+    assert.notEqual(t.game.state.phase, PHASE.play, "the level cleared");
+  }
+
+  function next(t: Game) {
+    for (let ms = 0; ms < 6000 && t.game.state.phase !== PHASE.play; ms += 100) t.advance(100);
+    assert.equal(t.game.state.phase, PHASE.play, "the next level started");
+  }
+
+  it("saves one time for each player when the pack clears a whole chapter, deaths included and pauses left out", () => {
+    const saved: Saved[] = [];
+    const t = park(3, "pier", saved);
+    clear(t, 20_000);
+    next(t);
+    t.input("s1", "restart");
+    t.input("s2", "restart");
+    clear(t, 30_000);
+    next(t);
+    clear(t, 10_000);
+    next(t);
+    assert.equal(saved.length, 0, "nothing before the chapter is done");
+    clear(t, 15_000);
+    assert.deepEqual(saved.map((s) => [s.board, s.variant, s.user]), [["pack", "pier-3", "u1"], ["pack", "pier-3", "u2"], ["pack", "pier-3", "u3"]]);
+    for (const s of saved) assert.ok(Math.abs(s.ms - 75_000) <= 800, `${s.ms} ms is what the level clocks add up to`);
+    t.advance(10_000);
+    assert.equal(saved.length, 3, "and nothing more once the match ends");
+  });
+
+  it("gives every chapter of the whole park its own time, on a variant that exists for every pack size", () => {
+    for (let n = 1; n <= 8; n++) {
+      const saved: Saved[] = [];
+      const t = park(n, "all", saved);
+      for (let lv = 0; lv < LEVEL_COUNT; lv++) {
+        clear(t, 5000);
+        if (lv < LEVEL_COUNT - 1) next(t);
+      }
+      assert.equal(saved.length, n * CHAPTERS.length);
+      for (const s of saved) {
+        assert.equal(s.board, n === 1 ? "solo" : "pack");
+        assert.ok(board(s.board)?.variants?.some((v) => v.id === s.variant), `${s.board} has ${s.variant}`);
+        assert.ok(Math.abs(s.ms - PER_CHAPTER * 5000) <= 800, `${s.ms} ms for one chapter only`);
+      }
+      assert.equal(new Set(saved.map((s) => s.variant)).size, CHAPTERS.length);
+    }
+  });
+
+  it("saves nothing for a chapter with a skipped level, and times the next chapter again", () => {
+    const saved: Saved[] = [];
+    const t = park(1, "all", saved);
+    t.input("s1", "skip");
+    next(t);
+    for (let lv = 1; lv < PER_CHAPTER; lv++) {
+      clear(t, 5000);
+      next(t);
+    }
+    assert.equal(saved.length, 0);
+    for (let lv = 0; lv < PER_CHAPTER; lv++) {
+      clear(t, 5000);
+      next(t);
+    }
+    assert.deepEqual(saved.map((s) => s.variant), ["pier"]);
+  });
+
+  it("saves nothing for a chapter the pack changed in", () => {
+    for (const change of [(t: Game) => t.join({ name: "Late" }), (t: Game) => t.leave("s2"), (t: Game) => t.change("s2", { spectating: true })]) {
+      const saved: Saved[] = [];
+      const t = park(2, "meadow", saved);
+      clear(t, 5000);
+      next(t);
+      change(t);
+      t.advance(300);
+      for (let lv = 1; lv < PER_CHAPTER; lv++) {
+        clear(t, 5000);
+        if (lv < PER_CHAPTER - 1) next(t);
+      }
+      assert.equal(saved.length, 0);
+    }
+  });
+
+  it("starts the chapter over for whoever is left when a player leaves on its first level", () => {
+    const saved: Saved[] = [];
+    const t = park(3, "meadow", saved);
+    t.advance(20_000);
+    t.leave("s3");
+    for (let lv = 0; lv < PER_CHAPTER; lv++) {
+      clear(t, 5000);
+      if (lv < PER_CHAPTER - 1) next(t);
+    }
+    assert.deepEqual(saved.map((s) => [s.variant, s.user]), [["meadow-2", "u1"], ["meadow-2", "u2"]]);
+    for (const s of saved) assert.ok(Math.abs(s.ms - PER_CHAPTER * 5000) <= 800, `${s.ms} ms counts from the fresh start`);
+  });
+});

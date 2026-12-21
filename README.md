@@ -55,6 +55,7 @@ The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and
 - Every tree, bush, fence, lamp and sign stands fully on solid ground at every player count, never over a gap, edge, pit, water or a moving platform.
 - The door: a dog can step out and back in, the level clears the moment the last dog is in, and late joiners and spectators change the count.
 - A reachability search replays the dogs' physics over every level for 1 to 8 players, walking past every trap and nap zone, and proves the key, the door and the way home for everyone can be reached with only what that pack has: jumps, springs, lifts, crates for a solo player and towers of up to n-1 helpers. It also proves no single dog can jump a team-crate pit.
+- A chapter's time is saved once per player on the right leaderboard, and not at all after a skip or when the pack changes.
 - Regression tests for everything found in play: two dogs landing on each other, riders carried into walls, chain jumps, crates wedged in gates, the last dog outside leaving.
 
 ## How it plays
@@ -78,6 +79,12 @@ The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and
 
 The host picks **Trip** in the room settings: the whole park or one chapter, and **Hint signs** on or off. The results show how many times the pack popped, and whose fault it mostly was.
 
+## Best times
+
+The application's profile on Word Bomb has two leaderboards, **Fastest solo chapter** and **Fastest pack chapter**. A chapter's time is its four level clocks added up, pops and restarts included and the breaks between levels left out. Every player in the pack gets the time the moment the chapter's last level clears, whether the host picked that chapter or the whole park. Levels change with the number of dogs, so packs of 2, 3, 4 and 5 to 8 are ranked apart.
+
+A chapter counts only when the same pack cleared all four levels: a skipped level, a late joiner or someone leaving means no time for it, and the next chapter starts clean. When a player leaves on a chapter's first level, that level starts over anyway, so the chapter is timed from there for whoever is left. Guests have no entries.
+
 ## SDK features it uses
 
 - Real-time worlds (`bot.mode({ world })`, `wb.world`): a predicted `step` for dogs that never rests (`awake`), held changes for crates, keys, ghosts and the door, `parent` for riding dogs, crates and lifts, a computed `at` kind for lifts and ferries, cues for sounds and effects, and `world.data` for the level and for team restarts scheduled on a world tick, so every screen restarts on the same tick with no corrections.
@@ -86,6 +93,7 @@ The host picks **Trip** in the room settings: the whole park or one chapter, and
 - Popups: `wb.confirm` to ask the pack to restart or skip, and `wb.ask` toasts for everyone else to vote, with the asker's avatar.
 - `wb.avatar(sid)` and `wb.players` for the name tags with avatar pictures over every dog.
 - The game's own music file looped with `wb.playLoop(file, { volume, start, end })`: a quick platformer arrangement of Word Bomb's theme. Word Bomb's own sounds (`wb.playSound`) for deaths, next to the game's own effects played at `wb.volume`.
+- Leaderboards (`bot.boards`): the fastest clear of each chapter, alone and by pack size.
 - Results: `game.end({ ranking, outcome: "win", scores })` with points for cleared levels.
 - `wb.now()` for the level clock, and `@wordbombio/sdk/testing` with lag and jitter for the tests.
 
@@ -102,5 +110,6 @@ The host picks **Trip** in the room settings: the whole park or one chapter, and
 | `client/tags.js` | Name tags with avatar pictures, rendered once per player |
 | `client/sound.js`, `client/sounds/` | The game's own recorded sound effects, played through Web Audio at the player's volume (sources in `client/sounds/CREDITS.md`), and the music loop |
 | `src/park.ts` | The match: chapters, loading levels, seating players, team deaths and restarts, the door, votes, results |
+| `src/times.ts` | The leaderboards and which one a chapter's time goes on |
 | `test/reach.ts` | The reachability search the level tests use |
 | `preview.js` | Sets up a level for `npm run preview` |
