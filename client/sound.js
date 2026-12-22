@@ -17,22 +17,60 @@ const FILES = {
   clear: ["clear"],
   chapter: ["chapter"],
   finish: ["finish"],
+  latch: ["latch_a", "latch_b"],
+  heave: ["heave"],
+  strain: ["strain_a", "strain_b"],
+  creak: ["creak"],
+  crack: ["crack_a", "crack_b"],
+  crumble: ["crumble"],
+  gust: ["gust"],
+  leash: ["leash"],
+  stomp: ["stomp_a", "stomp_b"],
+  fuse: ["fuse"],
+  tock: ["tock"],
+  pass: ["pass"],
+  plant: ["plant"],
+  blast: ["blast"],
+  letter_ok: ["letter_ok"],
+  letter_bad: ["letter_bad"],
+  word: ["word"],
+  flip: ["flip_a", "flip_b"],
+  portal: ["portal"],
+  ghost_wake: ["ghost_wake_a", "ghost_wake_b"],
+  ghost_shy: ["ghost_shy_a", "ghost_shy_b"],
+  ghost_big: ["ghost_big"],
+  lamp: ["lamp"],
+  rumble: ["rumble"],
 };
 
 const GAIN = {
   jump: 0.089, land: 0.108, boop: 0.05, push: 0.034, thud: 0.138, key: 0.085, unlock: 0.092, enter: 0.065, plate_on: 0.079, plate_off: 0.081,
   gate: 0.105, spring: 0.073, oops: 0.126, tick: 0.105, vote: 0.079, clear: 0.08, chapter: 0.082, finish: 0.079,
+  latch: 0.053, heave: 0.072, strain: 0.043, creak: 0.045, crack: 0.1, crumble: 0.078, gust: 0.056, leash: 0.105, stomp: 0.071, fuse: 0.025, tock: 0.093,
+  pass: 0.085, plant: 0.1, blast: 0.145, letter_ok: 0.072, letter_bad: 0.093, word: 0.089, flip: 0.052, portal: 0.063, ghost_wake: 0.073, ghost_shy: 0.05,
+  ghost_big: 0.087, lamp: 0.064, rumble: 0.061,
 };
 
-const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40 };
-const THEME = { file: "sounds/theme.mp3", start: 0.4, end: 38.8, volume: 0.2 };
+const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40, strain: 420, creak: 700, crack: 120, gust: 500, leash: 260, stomp: 90, flip: 70, ghost_shy: 400, ghost_big: 1500, latch: 70 };
+
+const LOOPS = { fuse: [0.25, 2.85], rumble: [0.25, 3.85] };
+const MUSIC = {
+  meadow: { volume: 0.2, start: 0.4, end: 100.4 },
+  pier: { volume: 0.2, start: 0.4, end: 104.7467 },
+  night: { volume: 0.2, start: 0.4, end: 104.036 },
+  peaks: { volume: 0.2, start: 0.4, end: 102.2167 },
+  works: { volume: 0.2, start: 0.4, end: 98.971 },
+  stars: { volume: 0.2, start: 0.4, end: 109.491 },
+};
+const FADE = 900;
 
 let audio = null;
 let master = null;
+let started = false;
+let song = "";
 const buffers = new Map();
 const last = new Map();
-let started = false;
-let music = "";
+const hums = new Map();
 
 function volume() {
   const v = window.wb && typeof window.wb.volume === "number" ? window.wb.volume : 1;
@@ -45,9 +83,7 @@ async function load(name) {
   try {
     const res = await fetch(`sounds/${name}.mp3`);
     if (!res.ok) return;
-    const data = await res.arrayBuffer();
-    const buf = await audio.decodeAudioData(data);
-    buffers.set(name, buf);
+    buffers.set(name, await audio.decodeAudioData(await res.arrayBuffer()));
   } catch {
     buffers.set(name, null);
   }
@@ -75,48 +111,109 @@ export function initSound() {
   }
 }
 
-export function sfx(name, gain = 1, rate = 1) {
-  if (!audio || !started || audio.state !== "running") return;
+const awake = () => audio && started && audio.state === "running";
+
+export function sfx(name, gain = 1, rate = 1, pick = -1, from = 0) {
+  if (gain <= 0.01 || !awake()) return null;
   const list = FILES[name];
-  if (!list) return;
+  if (!list) return null;
   const now = performance.now();
   const gap = GAP[name] || 40;
-  if (now - (last.get(name) || 0) < gap) return;
+  if (now - (last.get(name) ?? -1e9) < gap) return null;
+  const buf = buffers.get(list[pick >= 0 ? pick % list.length : Math.floor(Math.random() * list.length)]);
+  if (!buf) return null;
   last.set(name, now);
-  const file = list.length > 1 ? list[Math.floor(Math.random() * list.length)] : list[0];
-  const buf = buffers.get(file);
-  if (!buf) return;
   const src = audio.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;
   const g = audio.createGain();
-  g.gain.value = (GAIN[name] || 0.5) * gain;
+  const level = (GAIN[name] || 0.09) * gain;
+  g.gain.value = from ? 0 : level;
+  if (from) g.gain.setTargetAtTime(level, audio.currentTime, 0.006);
   src.connect(g).connect(master);
-  src.start();
+  src.start(0, from);
+  return { src, g };
+}
+
+export function hush(v) {
+  v.g.gain.setTargetAtTime(0, audio.currentTime, 0.03);
+  v.src.stop(audio.currentTime + 0.2);
+}
+
+export function hum(name, gain) {
+  const h = hums.get(name);
+  if (h) h.goal = Math.max(h.goal, gain);
+  else if (gain > 0.02) hums.set(name, { src: null, gain: null, goal: gain, level: 0 });
+}
+
+export function tickHums(dt) {
+  if (!hums.size) return;
+  for (const [name, h] of hums) {
+    const k = 1 - Math.exp(-dt / 120);
+    h.level += (h.goal - h.level) * k;
+    h.goal = 0;
+    if (!awake()) continue;
+    if (!h.src && h.level > 0.02) {
+      const buf = buffers.get(FILES[name][0]);
+      if (!buf) continue;
+      h.src = audio.createBufferSource();
+      h.src.buffer = buf;
+      h.src.loop = true;
+      [h.src.loopStart, h.src.loopEnd] = LOOPS[name];
+      h.gain = audio.createGain();
+      h.gain.gain.value = 0;
+      h.src.connect(h.gain).connect(master);
+      h.src.start(0, LOOPS[name][0]);
+    }
+    if (!h.src) continue;
+    h.gain.gain.value = h.level * (GAIN[name] || 0.09);
+    if (h.level < 0.01) {
+      h.src.stop();
+      hums.delete(name);
+    }
+  }
+}
+
+export function stopHums() {
+  for (const h of hums.values()) if (h.src) hush({ src: h.src, g: h.gain });
+  hums.clear();
 }
 
 export function wbSound(name, volume = 1, rate = 1) {
   if (!window.wb || typeof window.wb.playSound !== "function") return;
   const now = performance.now();
-  if (now - (last.get(name) || 0) < 80) return;
+  if (now - (last.get(name) ?? -1e9) < 80) return;
   last.set(name, now);
   try {
     window.wb.playSound(name, { volume: Math.max(0, Math.min(2, volume)), rate });
   } catch {}
 }
 
-export function playMusic(on) {
-  const name = on ? THEME.file : "";
-  if (name === music || !window.wb || typeof window.wb.playLoop !== "function") return;
+const fileOf = (id) => `sounds/music_${id}.mp3`;
+
+export function playMusic(id) {
+  const wb = window.wb;
+  if (id === song || !wb || typeof wb.playLoop !== "function") return;
+  const was = song;
+  song = id;
   try {
-    if (music) window.wb.stopLoop(music);
-    if (name) window.wb.playLoop(name, { volume: THEME.volume, start: THEME.start, end: THEME.end, fade: 600 });
-  } catch {}
-  music = name;
+    if (was) {
+      wb.playLoop(fileOf(was), { volume: 0, fade: FADE });
+      setTimeout(() => {
+        if (song !== was) wb.stopLoop(fileOf(was));
+      }, FADE + 100);
+    }
+    const m = MUSIC[id];
+    if (!m) return;
+    wb.playLoop(fileOf(id), { volume: 0, start: m.start, end: m.end });
+    wb.playLoop(fileOf(id), { volume: m.volume, fade: FADE });
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 export function resumeMusic() {
-  const on = music !== "";
-  music = "";
-  playMusic(on);
+  const id = song;
+  song = "";
+  if (id) playMusic(id);
 }

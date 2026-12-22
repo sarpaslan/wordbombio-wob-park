@@ -1,11 +1,14 @@
 export const TILE = 8;
 export const INK = "#1d1f33";
 
+const KEEP = 4;
+
 let atlas = null;
+let fontImg = null;
 const sheets = [];
 const cut = new Map();
-const levels = [];
-let fontImg = null;
+const layers = new Map();
+const files = new Map();
 
 function image(src) {
   const img = new Image();
@@ -19,7 +22,6 @@ export async function loadArt() {
   for (const s of atlas.sheets) sheets.push(image(s));
   fontImg = image(atlas.font.file);
   await Promise.all([...sheets, fontImg].map((img) => img.decode()));
-  for (const s of atlas.levels) levels.push(image(s));
 }
 
 export function canvas(w, h) {
@@ -27,6 +29,10 @@ export function canvas(w, h) {
   c.width = Math.max(1, Math.ceil(w));
   c.height = Math.max(1, Math.ceil(h));
   return c;
+}
+
+export function has(key) {
+  return !!(atlas && atlas.sprites[key]);
 }
 
 export function sprite(key) {
@@ -43,31 +49,74 @@ export function sprite(key) {
   return c;
 }
 
+export function frames(key, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(sprite(`${key}:${i}`));
+  return out;
+}
+
+export function tinted(key, color) {
+  const name = `${key}|${color}`;
+  let c = cut.get(name);
+  if (c) return c;
+  const src = sprite(key);
+  c = canvas(src.width, src.height);
+  const g = c.getContext("2d");
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  cut.set(name, c);
+  return c;
+}
+
+function sheetOf(index) {
+  let job = files.get(index);
+  if (!job) {
+    const img = image(atlas.levels[index].file);
+    job = img.decode().then(() => img);
+    files.set(index, job);
+    job.catch(() => files.delete(index));
+  }
+  return job;
+}
+
+export function preload(index) {
+  if (atlas && atlas.levels[index]) sheetOf(index).catch(() => {});
+}
+
 export function levelImage(index, players) {
-  const at = atlas ? atlas.layers[`${index}:${players}`] : undefined;
-  return at === undefined ? null : levels[at];
+  const spec = atlas && atlas.levels[index];
+  if (!spec) return null;
+  const at = spec.players[players - 1];
+  const key = index * 16 + at;
+  let layer = layers.get(key);
+  if (layer) return layer;
+  layer = { img: null, failed: false };
+  layers.set(key, layer);
+  const [y, w, h] = spec.at[at];
+  sheetOf(index).then(
+    (img) => {
+      const c = canvas(w, h);
+      c.getContext("2d").drawImage(img, 0, y, w, h, 0, 0, w, h);
+      layer.img = c;
+    },
+    () => {
+      layer.failed = true;
+      layers.delete(key);
+    },
+  );
+  for (const k of layers.keys()) {
+    if (layers.size <= KEEP) break;
+    if (k !== key) layers.delete(k);
+  }
+  for (const k of files.keys()) if (k < index - 1 || k > index + 2) files.delete(k);
+  return layer;
 }
 
 export function font() {
   return { img: fontImg, ...atlas.font };
 }
 
-export const crateArt = (w, h, weight, theme) => sprite(`crate:${w}:${h}:${weight}:${theme}`);
-export const keyArt = () => sprite("key");
-export const doorArt = (theme, open) => sprite(`door:${theme}:${open ? 1 : 0}`);
-export const plateArt = (w, on) => sprite(`plate:${w}:${on ? 1 : 0}`);
-export const needArt = (need, have) => sprite(`need:${need}:${have}`);
-export const gateArt = (h, theme) => sprite(`gate:${h}:${theme}`);
-export const liftArt = (w, theme) => sprite(`lift:${w}:${theme}`);
-export const springArt = (squash) => sprite(`spring:${squash ? 1 : 0}`);
-export const signArt = (kind, theme) => sprite(`sign:${kind}:${theme}`);
-export const shadowArt = () => sprite("shadow");
-export const buttonArt = (pressed) => sprite(`button:${pressed ? 1 : 0}`);
-export const hiveArt = (frame) => sprite(`hive:${frame}`);
-export const rottenArt = (w, theme) => sprite(`rotten:${w}:${theme}`);
-export const bellArt = (ring) => sprite(`bell:${ring ? 1 : 0}`);
-export const catArt = (awake, frame) => sprite(`cat:${awake ? 1 : 0}:${frame}`);
-export const ghostArt = (shy, frame) => sprite(`ghost:${shy ? 1 : 0}:${frame}`);
-export const causeArt = (kind) => sprite(`cause:${kind}`);
-export const soulSheet = (slot) => sprite(`soul:${slot}`);
-export const iconArt = (name) => sprite(`icon:${name}`);
+export const theme = (i) => atlas.themes[i];
+export const marksOf = (w, h, need) => atlas.marks[`${w}:${h}:${need}`] || null;

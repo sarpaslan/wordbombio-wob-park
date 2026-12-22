@@ -1,14 +1,13 @@
-import { levelOf, spawnSpot } from "./client/world.js";
+import { dress, levelOf, spawnSpot } from "./client/world.js";
 
 export default (world, wb) => {
   const lv = Number(new URLSearchParams(location.search).get("lv") || 0);
-  world.data = { lv, n: 1 };
+  const n = Math.max(1, Math.min(8, wb.players.length));
+  world.data = { lv, n, run: 0, at: world.tick, was: world.tick };
   const L = levelOf(world.data);
-  L.crates.forEach((c, i) => world.spawn("crate", { i, x: c.x, y: c.y + c.h }));
-  L.movers.forEach((_, i) => world.spawn("lift", { i }));
-  L.ghosts.forEach((g, i) => world.spawn("ghost", { i, x: g.x, y: g.y }));
-  world.spawn("key", { x: L.key.x, y: L.key.y });
-  world.spawn("door", { op: 0 });
-  const at = spawnSpot(L, 0);
-  world.spawn("dog", { owner: wb.me.sid, c: 0, x: at.x, y: at.y });
+  dress(L, (kind, init) => world.spawn(kind, init));
+  wb.players.slice(0, 8).forEach((p, i) => {
+    const at = spawnSpot(L, i);
+    world.spawn("dog", { owner: p.sid, c: i, s: i, x: at.x, y: at.y, rs: 0 });
+  });
 };
