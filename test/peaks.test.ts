@@ -422,10 +422,13 @@ function* trek(b: Bot, goal: number, pits: [number, number][]): Moves {
   const seat = Number(b.e.s);
   const rope = Number(b.pack.level.leash ?? 6);
   const long = rope > 6;
-  const hangs = (o: Sight | undefined, deep: number) => o && b.ground && !o.ground && o.y > b.y + deep && pits.some(([a, z]) => o.x > a - 0.9 && o.x < z + 0.9);
+  const shore = (x: number) => Math.min(...b.pack.level.solids.filter((s) => x >= s.x && x <= s.x + s.w).map((s) => s.y));
+  const hangs = (o: Sight | undefined, deep: number) => o && b.ground && !o.ground && o.y > b.y + deep && pits.some(([a, z]) => o.x > a - 0.9 && o.x < z + 0.9 && o.y > shore(z + 0.5) + 0.3);
   let air = false;
   let sure = false;
   let fell = -1;
+  let still = 0;
+  let was = b.x;
   let hold = 0;
   for (let left = 90000; b.x < goal - 0.2 || !b.ground; left -= 16) {
     if (left <= 0) throw new Error(`${b.sid} never trekked to ${goal}, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
@@ -433,13 +436,17 @@ function* trek(b: Bot, goal: number, pits: [number, number][]): Moves {
     const front = all.find((o) => o.seat === seat + 1);
     const back = all.find((o) => o.seat === seat - 1);
     const pit = pits.find(([, z]) => b.x < z - (b.ground ? 0.7 : 0));
-    const slack = back ? b.x - back.x < rope - 0.7 : true;
-    const room = front ? front.x - b.x > 1.55 : true;
+    const leaping = long && front && pits.some(([a, z]) => front.x > a - 3.5 && front.x < z + 1);
+    const third = all.find((o) => o.seat === seat - 2);
+    const loose = !long || !back || !third || back.x - third.x + (back.vx - third.vx) * 0.8 < rope - 0.7;
+    const slack = !back || leaping || b.x - back.x < rope - 0.7;
+    const passed = front && front.x < b.x - 0.6;
+    const room = !front || (passed ? b.x - front.x < rope - 0.7 : front.x - b.x > 1.55);
     const vx = Number(b.e.vx);
     const brink = pit ? pit[0] - 0.15 - b.x : 99;
     const ahead = pit ? Math.max(0, brink) + pit[1] - pit[0] + 0.7 : 0;
     const reach = long ? rope - 0.3 - ahead + (Math.max(0, back?.vx ?? 0) * ahead) / 7 : rope - 3.4;
-    if (b.ground && !(sure && brink < (vx > 3 ? 3 : 0))) sure = Boolean(pit && (!front || (front.ground ? front.x > pit[1] + 1.8 : long && front.x > pit[1] && front.vx > 5)) && (!back || b.x - back.x < reach));
+    if (b.ground && !(sure && brink < (long ? (vx * vx) / 18 : vx > 3 ? 3 : 0))) sure = Boolean(pit && (!front || (passed && !all.some((o) => o.sid !== b.sid && o.x > b.x + 0.3 && o.x < pit[1] + 1.8)) || (front.ground ? front.x > pit[1] + 1.8 : long && front.x > pit[1] && front.vx > 5)) && (!back || b.x - back.x < reach) && loose);
     const ready = sure;
     const swapped = back && back.x > b.x - 0.6 && back.x < b.x + 1.9 && brink > 5;
     let go = slack && room;
@@ -467,7 +474,9 @@ function* trek(b: Bot, goal: number, pits: [number, number][]): Moves {
       yield;
       continue;
     }
-    if (swapped || hold > 0) {
+    still = go && b.ground && brink > 5 && Math.abs(b.x - was) < 0.02 ? still + 16 : 0;
+    was = b.x;
+    if (swapped || still > 300 || hold > 0) {
       if (hold <= 0 && b.ground) hold = 28;
       b.press(--hold > 3);
       go = true;
@@ -758,7 +767,7 @@ function avalanche(p: Pack): void {
       b.move(b.x < e - 1.5 && (!front || front.x - b.x > 1.7) ? 1 : 0);
       yield;
     }
-    for (let left = 15000; !(b.ground && b.x > e + 11.5 && b.y < top + 0.1); left -= 16) {
+    for (let left = 15000; !(b.ground && b.x > e + 10.3 && b.y < top + 0.1); left -= 16) {
       if (left <= 0) throw new Error(`${b.sid} never got over the ravine, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
       const inside = b.x > vent.x + 1 && b.x < vent.x + vent.w;
       b.move(!inside || b.y < top - 0.6 ? 1 : b.x > vent.x + 5 ? -1 : b.x < vent.x + 3 ? 1 : 0);

@@ -84,6 +84,32 @@ describe("pushing a crate", () => {
     assert.equal(line.length, 3, "the fourth dog sees the three that are pushing");
   });
 
+  for (const lag of [0, 150]) {
+    it(`lets a dog join the line that overlaps the one in front while a friend presses from behind, at ${lag} ms`, () => {
+      const never: number[] = [];
+      for (const over of [0.05, 0.1, 0.2, 0.25, 0.3, 0.35, 0.39, 0.45, 0.6, 0.9]) {
+        const p = lab(3, heavy(9), { lag, jitter: lag / 6 });
+        const { world } = p.t.game;
+        const [first, second, third] = p.bots;
+        const put = (b: Bot, x: number) => world.set(b.e, { parent: null, pp: 0, vx: 0, vy: 0, x, y: 24 });
+        put(first, 13);
+        put(second, 5);
+        put(third, 3);
+        p.idle(300 + lag);
+        first.move(1);
+        p.idle(800 + lag);
+        assert.ok(first.e.lt, "the first dog pushes");
+        put(second, first.x - 1.5 + over);
+        put(third, first.x - 3 + over);
+        second.move(1);
+        third.move(1);
+        for (let ms = 0; ms < 3000 && !p.bots.every((b) => b.e.lt); ms += 16) p.frame();
+        if (!p.bots.every((b) => b.e.lt)) never.push(over);
+      }
+      assert.deepEqual(never, []);
+    });
+  }
+
   it("holds still when both sides push equally", () => {
     const p = lab(2, heavy(1));
     const { t } = p;

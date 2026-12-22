@@ -394,6 +394,17 @@ function latch(me, w, x, y, dir) {
   return true;
 }
 
+function join(me, w, x, y, dir) {
+  for (let i = 0; i < count.boxes; i++) {
+    const b = boxes[i];
+    const gap = (b.x + HALF - x) * dir;
+    if (b.type !== DOG || !b.soft || !b.e.lt || Math.abs(b.y + b.h - y) > 0.1 || gap <= 0 || DOG_W - gap > SLIVER) continue;
+    wall = b;
+    if (latch(me, w, x, y, dir)) return true;
+  }
+  return false;
+}
+
 function haul(me, w, L, move, jump, x, y) {
   const c = w.get(me.parent);
   const spec = c && c.kind === "crate" ? L.crates[c.i] : null;
@@ -780,6 +791,7 @@ function act(me, input, w, L) {
 
   leash(me, L, grounded && !jumped, move, x, y);
   const push = apart(me, x, y, grounded, move);
+  if (grounded && !jumped && !pinned && move && join(me, w, x, y, move)) return;
   let drift = push + (grounded && !jumped ? floor.belt * DT : 0) + air.x * DT + air.lx;
   let own = pinned ? 0 : me.vx * DT;
   if (!pinned && (own + drift > 0 ? stop.right : stop.left)) {
