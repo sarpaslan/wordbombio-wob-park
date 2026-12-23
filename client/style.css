@@ -12,8 +12,6 @@ body {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
-  --wb-bubble-color: #1d1f33;
-  --wb-bubble-radius: 3px;
 }
 
 #park {
@@ -123,4 +121,78 @@ body {
 .stale #pad,
 .stale #hint {
   display: none;
+}
+
+#bubbles {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#bubbles .bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 190px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#bubbles .box {
+  position: relative;
+  padding: 4px 10px 5px;
+  border-radius: 3px;
+  font: 700 14px/1.25 system-ui, sans-serif;
+  text-align: center;
+  text-shadow: none;
+  color: #1d1f33;
+  background: #fff;
+  box-shadow: 0 2px 0 rgba(20,10,45,.28);
+  transform-origin: 50% 100%;
+  transition: opacity .3s;
+}
+
+#bubbles .text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+#bubbles .name {
+  display: none;
+  opacity: .6;
+}
+
+#bubbles .named .name {
+  display: inline;
+}
+
+#bubbles .tail {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin: -1px 0 0 -6px;
+  border: 6px solid transparent;
+  border-bottom-width: 0;
+  border-top-color: #fff;
+}
+
+#bubbles .named .tail,#bubbles .emoji .tail {
+  display: none;
+}
+
+#bubbles .emoji:not(.named) .box {
+  padding: 0;
+  font-size: 34px;
+  line-height: 1.1;
+  background: none;
+  box-shadow: none;
+}
+
+#bubbles .box.out {
+  opacity: 0;
 }

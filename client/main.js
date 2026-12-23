@@ -13,6 +13,7 @@ import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads,
 import { drawCarried, drawCauses, drawCheer, drawDark, drawDogs, drawLost, floorY, setDogs } from "./dogs.js";
 import { drawBall, drawBallMark, drawGhosts, setGhosts } from "./ghosts.js";
 import { drawHud, drawIris, drawOffscreen, drawStale, setHud } from "./hud.js";
+import { bubbles } from "./bubbles.js";
 import { bubbleSpot, clearNames, drawTags, forget, nameClicks, setTagHeight, showCursor } from "./tags.js";
 import { hush, initSound, playMusic, resumeMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
 import * as fx from "./fx.js";
@@ -635,10 +636,8 @@ async function main() {
   touchPad();
   nameClicks();
   focusHint();
-  if (wb.chat) {
-    wb.chat.setKey("Enter");
-    wb.chat.bubbles((sid) => bubbleSpot(sid, tagsOn));
-  }
+  if (wb.chat) wb.chat.setKey("Enter");
+  bubbles((sid) => bubbleSpot(sid, tagsOn));
   initSound();
   buttons();
   world.on("cue", cue);
