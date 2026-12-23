@@ -1,4 +1,4 @@
-import { TILE, frames, marksOf, sprite } from "./art.js";
+import { TILE, canvas, frames, marksOf, sprite } from "./art.js";
 import { POUNCE, frostAt, gustAt, lettersDone, pathAt, stompAt, stompPhase, TICK } from "./world.js";
 import { BOMB, DOG_H, FROST } from "./levels.js";
 import { P, clockFor, onLift, recOf } from "./picture.js";
@@ -22,9 +22,7 @@ function strip(s) {
   const d = s.belt < 0 ? 1 : 0;
   const n = Math.max(1, Math.round(s.w));
   return [0, 1, 2, 3].map((f) => {
-    const c = document.createElement("canvas");
-    c.width = n * TILE;
-    c.height = TILE;
+    const c = canvas(n * TILE, TILE);
     const q = c.getContext("2d");
     for (let k = 0; k < n; k++) q.drawImage(sprite(`belt:${d}:${k === 0 ? "l" : k === n - 1 ? "r" : "m"}:${f}`), k * TILE, 0);
     return c;
@@ -49,10 +47,8 @@ function rail(s) {
 }
 
 function ring(r) {
-  const c = document.createElement("canvas");
   const s = Math.ceil(r * TILE) * 2 + 4;
-  c.width = s;
-  c.height = s;
+  const c = canvas(s, s);
   const q = c.getContext("2d");
   const n = Math.round(r * 9);
   for (let i = 0; i < n; i++) {

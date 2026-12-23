@@ -79,7 +79,7 @@ export const loaded = () => !!layer && (!!layer.img || layer.failed);
 function skyline(img) {
   const w = img.width;
   const c = canvas(w, img.height);
-  const q = c.getContext("2d", { willReadFrequently: true });
+  const q = c.getContext("2d");
   q.drawImage(img, 0, 0);
   const px = q.getImageData(0, 0, w, img.height).data;
   const tops = [];
@@ -93,7 +93,9 @@ function skyline(img) {
 
 function skyArt(s, w, h) {
   const { T, theme, far, crest } = s;
-  const c = canvas(w, h);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
   const q = c.getContext("2d");
   const bands = T.sky;
   const step = Math.ceil(h / bands.length);
