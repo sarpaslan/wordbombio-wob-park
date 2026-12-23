@@ -88,6 +88,13 @@ export function setTagHeight(h) {
   for (const t of tags.values()) t.dirty = true;
 }
 
+export function redoTags() {
+  for (const t of tags.values()) {
+    t.canvas = document.createElement("canvas");
+    t.dirty = true;
+  }
+}
+
 export function tagFor(sid, slot, mine) {
   let t = tags.get(sid);
   if (!t) {

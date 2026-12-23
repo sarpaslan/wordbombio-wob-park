@@ -146,6 +146,10 @@ function ensureSky(s) {
   s.sky = skyArt(s, Math.ceil(V.cw / V.S0) + 1, Math.ceil(V.ch / V.S0) + 1);
 }
 
+export function redoSky() {
+  for (const s of sets.values()) s.skyKey = "";
+}
+
 function strip(img, offset, y, color) {
   const w = img.width;
   const S = V.S;

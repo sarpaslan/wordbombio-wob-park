@@ -8,13 +8,13 @@ import { P, attach, compose, listen, recOf } from "./picture.js";
 import { drawRun, drawRunBack, R, runCue, setRun, stepRun } from "./runner.js";
 import { dropSongs, fetchSong, readySong, stopSong } from "./song.js";
 import { SONGS } from "./levels/songs.js";
-import { drawBackdrop, drawLayer, drawWater, loaded, motes, setScene } from "./scene.js";
+import { drawBackdrop, drawLayer, drawWater, loaded, motes, redoSky, setScene } from "./scene.js";
 import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads, drawMoving, drawWinds, setProps, springHit, stirred, toss, trapHit, useHints } from "./props.js";
 import { drawCarried, drawCauses, drawCheer, drawDark, drawDogs, drawLost, floorY, setDogs } from "./dogs.js";
 import { drawBall, drawBallMark, drawGhosts, setGhosts } from "./ghosts.js";
 import { drawHud, drawIris, drawOffscreen, drawStale, setHud } from "./hud.js";
 import { bubbles } from "./bubbles.js";
-import { bubbleSpot, clearNames, drawTags, forget, nameClicks, setTagHeight, showCursor } from "./tags.js";
+import { bubbleSpot, clearNames, drawTags, forget, nameClicks, redoTags, setTagHeight, showCursor } from "./tags.js";
 import { hush, initSound, playMusic, resumeMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
 import * as fx from "./fx.js";
 
@@ -629,6 +629,11 @@ async function main() {
   await loadArt();
   measure();
   window.addEventListener("resize", measure);
+  view.addEventListener("contextrestored", () => {
+    redoSky();
+    redoTags();
+    measure();
+  });
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyR" && !e.repeat) restarting();
   });
