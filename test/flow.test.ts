@@ -1,9 +1,12 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CAUSES, CHAPTERS, LEVEL_COUNT, PER_CHAPTER } from "../client/levels.js";
+import { CAUSES, CHAPTERS, LEVEL_COUNT, startOf } from "../client/levels.js";
 import { boards } from "../src/times.js";
 import { DEATH_MS, LEVEL_PTS, options, Park, PHASE } from "../src/park.js";
 import { dogOf, flatten, noErrors, Pack, park, type Game, type Saved } from "./play.js";
+
+const FIVE = CHAPTERS[0].levels.length;
+const timed = CHAPTERS.filter((c) => !c.bonus).length;
 
 flatten();
 afterEach(noErrors);
@@ -26,8 +29,13 @@ function walkIn(t: Game, sid: string) {
 }
 
 describe("a match", () => {
-  it("offers the whole park and each chapter as a trip", () => {
-    assert.deepEqual(options.trip.choices.map((c) => c.value), ["all", ...CHAPTERS.map((c) => c.id)]);
+  it("starts at the first level every time and has no way past one but the door", () => {
+    assert.deepEqual(Object.keys(options), ["hints"]);
+    const t = park(2);
+    assert.equal(t.game.state.lv, 0);
+    for (const sid of ["s1", "s2"]) t.input(sid, "skip");
+    t.advance(6000);
+    assert.deepEqual([t.game.state.lv, t.game.state.phase], [0, PHASE.play]);
   });
 
   it("clears when the key opens the door and everyone is inside", () => {
@@ -48,10 +56,10 @@ describe("a match", () => {
     assert.equal(t.game.state.pts.s1, LEVEL_PTS);
   });
 
-  it("ends a chapter trip with everyone winning", async () => {
-    const t = park(2, { trip: "peaks" });
-    assert.equal(t.game.state.lv, 3 * PER_CHAPTER);
-    for (let i = 0; i < PER_CHAPTER; i++) {
+  it("ends after the last level with everyone winning", async () => {
+    const t = park(2);
+    for (let lv = 0; lv < LEVEL_COUNT; lv++) {
+      assert.equal(t.game.state.lv, lv);
       inside(t);
       t.advance(7000);
     }
@@ -60,24 +68,18 @@ describe("a match", () => {
     assert.ok(result && result !== "aborted");
     assert.equal(result.outcome, "win");
     assert.deepEqual([...result.ranking].sort(), ["s1", "s2"]);
-    assert.equal(result.scores?.s1, PER_CHAPTER * LEVEL_PTS);
+    assert.equal(result.scores?.s1, LEVEL_COUNT * LEVEL_PTS);
   });
 
-  it("skips a level by majority, for no points", () => {
+  it("takes a restart vote back when the same player asks again", () => {
     const t = park(3);
-    t.input("s1", "skip");
+    t.input("s1", "restart");
     t.advance(300);
-    assert.deepEqual(t.game.state.skip, ["s1"]);
-    t.input("s1", "skip");
+    assert.deepEqual(t.game.state.redo, ["s1"]);
+    t.input("s1", "restart");
     t.advance(300);
-    assert.deepEqual(t.game.state.skip, []);
-    t.input("s1", "skip");
-    t.input("s2", "skip");
-    t.advance(300);
-    assert.equal(t.game.state.phase, PHASE.clear);
-    t.advance(4000);
-    assert.equal(t.game.state.lv, 1);
-    assert.equal(t.game.state.pts.s1, 0);
+    assert.deepEqual(t.game.state.redo, []);
+    assert.equal(t.game.state.phase, PHASE.play);
   });
 
   it("restarts by majority, at once for a solo player, and blames nobody", () => {
@@ -117,6 +119,27 @@ describe("a match", () => {
     assert.ok(t.game.world.all("dog").every((d) => !d.dd && d.rs === 1));
   });
 
+  it("puts every dog back at the start before anybody can move again, within 0.8 s", () => {
+    for (const lag of [0, 120, 250]) {
+      const t = park(3, { lag });
+      for (const sid of ["s1", "s2", "s3"]) t.client(sid).world.input.set("move", 1);
+      t.game.world.set(dogOf(t, "s2"), { x: 20, y: 40 });
+      while (t.game.state.phase === PHASE.play) t.advance(16);
+      const { data } = t.game.world;
+      assert.ok(data);
+      while (t.game.world.tick < data.at - 1) t.advance(16);
+      const dogs = t.game.world.all("dog");
+      assert.ok(dogs.every((d) => d.rs === data.run && !d.dd), `lag ${lag}: everybody is back`);
+      const from = dogs.map((d) => d.x);
+      const y = Math.max(...dogs.map((d) => d.y));
+      assert.ok(dogs.every((d) => Math.abs(d.y - y) < 0.1));
+      t.advance(1000);
+      assert.equal(t.game.state.phase, PHASE.play);
+      assert.ok(dogOf(t, "s3").x > from[2] + 1, `lag ${lag}: and can walk again`);
+    }
+    assert.ok(DEATH_MS <= 800);
+  });
+
   it("gives a late joiner a dog and rebuilds the level for fewer players when one leaves", () => {
     const t = park(3);
     const late = t.join({ name: "Late" });
@@ -147,7 +170,7 @@ describe("a match", () => {
   it("carries on with the level and the points when the process comes back", () => {
     const t = park(2, { lv: 3 });
     const { game } = t;
-    const { pts, first, last, deaths } = structuredClone(game.state);
+    const { pts, deaths } = structuredClone(game.state);
     assert.ok(Object.values(pts).some((n) => n > 0));
     let start = () => {};
     const back = new Proxy(game, {
@@ -163,13 +186,13 @@ describe("a match", () => {
     start();
     t.advance(300);
     const s = game.state;
-    assert.deepEqual([s.lv, s.pts, s.first, s.last, s.deaths], [3, pts, first, last, deaths]);
+    assert.deepEqual([s.lv, s.pts, s.deaths], [3, pts, deaths]);
     assert.equal(game.world.all("dog").length, 2);
     assert.equal(game.world.data?.lv, 3);
   });
 
   it("tries again when the result does not get through", async () => {
-    const t = park(1, { trip: "meadow", lv: 4 });
+    const t = park(1, { lv: LEVEL_COUNT - 1 });
     const { game } = t;
     const end = game.end.bind(game);
     let calls = 0;
@@ -269,7 +292,7 @@ describe("the leaderboards", () => {
 
   it("save one time per player for a whole chapter, deaths included and pauses left out", () => {
     const saved: Saved[] = [];
-    const t = park(3, { trip: "pier", saved });
+    const t = park(3, { lv: startOf("pier"), saved });
     clear(t, 20_000);
     next(t);
     t.input("s1", "restart");
@@ -288,35 +311,46 @@ describe("the leaderboards", () => {
     assert.equal(saved.length, 3);
   });
 
-  it("give every chapter of the whole park its own time at every pack size", () => {
+  it("give every chapter its own time at every pack size", () => {
     for (let n = 1; n <= 8; n++) {
       const saved: Saved[] = [];
-      const t = park(n, { trip: "all", saved });
+      const t = park(n, { saved });
       for (let lv = 0; lv < LEVEL_COUNT; lv++) {
         clear(t, 2000);
         if (lv < LEVEL_COUNT - 1) next(t);
       }
-      assert.equal(saved.length, n * CHAPTERS.length);
+      assert.equal(saved.length, n * timed);
       const want = ["alone", "pair", "team", "team", "crowd", "crowd", "crowd", "crowd"][n - 1];
       for (const s of saved) assert.ok(s.board === want && boards.find((b) => b.id === s.board)?.variants?.some((v) => v.id === s.variant), `${s.board} ${s.variant}`);
-      assert.equal(new Set(saved.map((s) => s.variant)).size, CHAPTERS.length);
+      assert.equal(new Set(saved.map((s) => s.variant)).size, timed);
     }
   });
 
-  it("save nothing for a chapter with a skipped level or a changed pack", () => {
-    const changes = [(t: Game) => t.input("s1", "skip"), (t: Game) => t.join({ name: "Late" }), (t: Game) => t.change("s2", { spectating: true })];
+  it("have no place for a bonus chapter, which still gives points", () => {
+    const saved: Saved[] = [];
+    const lv = startOf("express");
+    const t = park(2, { lv, saved });
+    const pts = t.game.state.pts.s1;
+    clear(t, 20_000);
+    next(t);
+    assert.deepEqual([t.game.state.lv, t.game.state.pts.s1], [startOf("peaks"), pts + LEVEL_PTS]);
+    assert.equal(saved.length, 0);
+    assert.ok(boards.every((b) => b.variants?.length === timed && !b.variants.some((v) => CHAPTERS.find((c) => c.id === v.id)?.bonus)));
+  });
+
+  it("save nothing for a chapter with a changed pack", () => {
+    const changes = [(t: Game) => t.join({ name: "Late" }), (t: Game) => t.change("s2", { spectating: true })];
     for (const [k, change] of changes.entries()) {
       const saved: Saved[] = [];
-      const t = park(2, { trip: "meadow", saved });
+      const t = park(2, { saved });
       clear(t, 3000);
       next(t);
       change(t);
-      if (k === 0) t.input("s2", "skip");
       t.advance(300);
-      for (let lv = k === 0 ? 2 : 1; lv < PER_CHAPTER; lv++) {
+      for (let lv = 1; lv < FIVE; lv++) {
         if (t.game.state.phase !== PHASE.play) next(t);
         clear(t, 3000);
-        if (lv < PER_CHAPTER - 1) next(t);
+        if (lv < FIVE - 1) next(t);
       }
       assert.equal(saved.length, 0, `change ${k}`);
     }
@@ -324,14 +358,14 @@ describe("the leaderboards", () => {
 
   it("start the chapter over for whoever is left when a player leaves on its first level", () => {
     const saved: Saved[] = [];
-    const t = park(3, { trip: "meadow", saved });
+    const t = park(3, { saved });
     t.advance(20_000);
     t.leave("s3");
-    for (let lv = 0; lv < PER_CHAPTER; lv++) {
+    for (let lv = 0; lv < FIVE; lv++) {
       clear(t, 3000);
-      if (lv < PER_CHAPTER - 1) next(t);
+      if (lv < FIVE - 1) next(t);
     }
     assert.deepEqual(saved.map((s) => [s.board, s.variant, s.user]), [["pair", "meadow", "u1"], ["pair", "meadow", "u2"]]);
-    for (const s of saved) assert.ok(Math.abs(s.ms - PER_CHAPTER * 3000) <= 1000, `${s.ms} ms counts from the fresh start`);
+    for (const s of saved) assert.ok(Math.abs(s.ms - FIVE * 3000) <= 1000, `${s.ms} ms counts from the fresh start`);
   });
 });

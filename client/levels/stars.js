@@ -22,10 +22,10 @@ function moonHop(n) {
   a.block(E + 15.5, top, 4, 1).key(E + 17.5, top);
   a.ground(E + 24, E + 38, G).spring(E + 35, G).block(E + 41, G - 12, 16, 3).door(E + 51, G - 12);
   a.saw(E + 28, G - 8, 1.3, [[0, 0], [11, 0], [0, 0]], 4);
-  a.spawn(1, G);
-  a.sign(15.5, G, "moon").sign(E - 3, G, k ? "tower" : "ride").sign(95.5, G, "crumble");
-  a.deco("rocket", 11, G).deco("flowers", 28, G).deco("moontree", 42.5, G - 1).deco("crystal", 55, G).deco("bush", 68, G).deco("mushrooms", 135, G).deco("crystal", E + 12, G - 2);
-  a.deco("mushrooms", E + 29, G).deco("starlamp", E + 43.5, G - 12).deco("telescope", E + 47, G - 12).deco("flowers", E + 55, G - 12);
+  a.spawn(0, G);
+  a.sign(16.5, G, "moon").sign(95.5, G, "crumble");
+  a.deco("rocket", 11, G).deco("flowers", 28, G).deco("moontree", 42.5, G - 1).deco("crystal", 55, G).deco("bush", 68, G).deco("mushrooms", 135, G);
+  a.deco("mushrooms", E + 29, G).deco("starlamp", E + 43.5, G - 12).deco("telescope", E + 47, G - 12).deco("flowers", E + 55.5, G - 12);
   return a.L;
 }
 
@@ -52,9 +52,9 @@ function flipSide(n) {
   a.ground(116, end, F + 5).spikes(116, F + 5, steps * 4);
   for (let i = 0; i < steps; i++) a.flip(116 + i * 4, F, 4, (i + 1) % 2);
   a.ground(end, end + 16, F).door(end + 9, F);
-  a.spawn(1, G);
-  a.sign(12.5, G, "flip").sign(81.5, G, k ? "tower" : "flip");
-  a.deco("moontree", 2, G).deco("starlamp", 35, G).deco("mushrooms", 50.5, G).deco("crystal", 64.5, G).deco("flowers", 78, G);
+  a.spawn(0, G);
+  a.sign(13.5, G, "flip");
+  a.deco("moontree", 3, G).deco("starlamp", 35, G).deco("mushrooms", 50.5, G).deco("crystal", 64.5, G).deco("flowers", 78, G);
   a.deco("crystal", 90, F).deco("starlamp", 111, F).deco("moontree", end + 5, F).deco("flowers", end + 14, F);
   return a.L;
 }
@@ -98,9 +98,11 @@ function trueColors(n) {
   }
   a.block(X + 18, top, 20, 2).key(X + 23, top).door(X + 32, top);
   a.spawn(1, G);
-  a.sign(11, G, "colors").sign(b1 - 2, G, solo ? "colors" : "hayride").sign(X - 5, G, solo ? "jump" : "tower");
-  a.deco("rocket", 31, G).deco("moontree", X - 9, G).deco("mushrooms", X + 24, G).deco("crystal", X + 30, G);
-  a.deco("starlamp", X + 20, top).deco("flowers", X + 27, top).deco("moontree", X + 36, top);
+  a.sign(n < 5 ? 12.5 : 19.2, G, "colors");
+  if (!solo) a.sign(b1 - 4, G, "stack");
+  if (!solo) a.deco("moontree", X - 9, G);
+  a.deco("rocket", solo ? 31 : b1 + 15, G).deco("mushrooms", X + 24, G).deco("crystal", X + 30, G);
+  a.deco("starlamp", X + 20, top).deco("flowers", X + 27, top).deco("starlamp", X + 36.3, top);
   return a.L;
 }
 
@@ -139,9 +141,9 @@ function wormhole(n) {
   a.ground(V + 20, V + 24, N + 4).spikes(V + 20, N + 4, 4).ground(V + 24, V + 29, N);
   a.ground(V + 29, V + 43.5, N + 5).spikes(V + 29, N + 5, 14.5).crumb(V + 32.5, N, 2.5).crumb(V + 38, N, 2.5).ground(V + 43.5, V + 60, N).door(V + 52, N);
   a.saw(V + 13, N - 8, 1.2, [[0, 0], [0, 9], [0, 0]], 2.8).saw(V + 22, N - 8, 1.2, [[0, 9], [0, 0], [0, 9]], 2.4).saw(V + 30.8, N - 8, 1.2, [[0, 0], [0, 9], [0, 0]], 2.6);
-  a.spawn(1, G);
-  a.sign(16, G, "portal").sign(g0 - 4, U, solo ? "portal" : "tower").sign(V - 3, U, "spring").sign(V + 26.4, N, "crumble");
-  a.deco("rocket", 11, G).deco("crystal", s - 4.5, G).deco("mushrooms", s + 7.6, U).deco("starlamp", s + 5, U).deco("starlamp", s - 7.2, 27);
+  a.spawn(0, G);
+  a.sign(14, G, "portal");
+  a.deco("rocket", 5, G).deco("crystal", s - 4.5, G).deco("mushrooms", s + 8.6, U).deco("starlamp", s + 5, U).deco("starlamp", s - 4, 27);
   a.deco("crystal", end + 2.3, U).deco("moontree", V - 6.5, N).deco("telescope", V - 3, N).deco("flowers", V + 8.5, N).deco("bush", V + 17.5, N);
   a.deco("starlamp", V + 48, N).deco("mushrooms", V + 57, N);
   return a.L;
@@ -174,11 +176,11 @@ function grandParade(n) {
   a.ground(p + 14, q, F).ground(q, q + 4, F + 4).spikes(q, F + 4, 4).ground(q + 4, q + 9, F).ground(q + 9, q + 13, F + 4).spikes(q + 9, F + 4, 4).ground(q + 13, q + 32, F);
   a.saw(q + 2, F - 8, 1.2, [[0, 0], [0, 9], [0, 0]], 2.4).saw(q + 11, F - 8, 1.2, [[0, 9], [0, 0], [0, 9]], 2);
   a.key(f + 4, F).door(q + 23, F).spawn(1, G);
-  a.sign(27, G, "heave").sign(49, G, "raft").sign(79, G, "both").sign(e + 8, G, "updraft").sign(e + 54, M, "flip");
-  a.deco("tree", 2, G).deco("flowers", 10, G).deco("bush", 33, T).deco("fence", 41, T).deco("crystal", 89, G).deco("starlamp", e + 3.5, G);
-  a.deco("bush", e + 21, M).deco("flowers", q - 2, F).deco("mushrooms", q + 6.5, F);
+  a.deco("tree", 3.5, G).deco("flowers", 10, G).deco("bush", 33, T).deco("fence", 41, T).deco("crystal", 89, G).deco("starlamp", e + 3.5, G);
+  a.deco("bush", e + 21, M).deco("mushrooms", q + 6.5, F);
+  if (n > 2) a.deco("flowers", q - 2, F);
   a.deco("moontree", q + 16.5, F).deco("telescope", q + 20, F).deco("rocket", q + 28.5, F);
   return a.L;
 }
 
-export default { id: "stars", name: "Starlight", levels: [moonHop, flipSide, trueColors, wormhole, grandParade] };
+export default { id: "stars", theme: 5, name: "Starlight", levels: [moonHop, flipSide, trueColors, wormhole, grandParade] };

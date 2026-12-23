@@ -85,6 +85,8 @@ export function preload(index) {
   if (atlas && atlas.levels[index]) sheetOf(index).catch(() => {});
 }
 
+export const CUT = 2048;
+
 export function levelImage(index, players) {
   const spec = atlas && atlas.levels[index];
   if (!spec) return null;
@@ -97,9 +99,13 @@ export function levelImage(index, players) {
   const [y, w, h] = spec.at[at];
   sheetOf(index).then(
     (img) => {
-      const c = canvas(w, h);
-      c.getContext("2d").drawImage(img, 0, y, w, h, 0, 0, w, h);
-      layer.img = c;
+      const cuts = [];
+      for (let x = 0; x < w; x += CUT) {
+        const c = canvas(Math.min(CUT, w - x), h);
+        c.getContext("2d").drawImage(img, x, y, c.width, h, 0, 0, c.width, h);
+        cuts.push(c);
+      }
+      layer.img = { width: w, height: h, cuts };
     },
     () => {
       layer.failed = true;
@@ -119,4 +125,5 @@ export function font() {
 }
 
 export const theme = (i) => atlas.themes[i];
+export const partsOf = (index) => (atlas && atlas.levels[index]) || {};
 export const marksOf = (w, h, need) => atlas.marks[`${w}:${h}:${need}`] || null;

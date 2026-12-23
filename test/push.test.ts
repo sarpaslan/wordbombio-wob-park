@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, DOG_W, level, type Level } from "../client/levels.js";
+import { startOf, DOG_H, DOG_W, level, type Level } from "../client/levels.js";
 import { flat, lab, noErrors, Pack, park, type Bot, type Game } from "./play.js";
 
 afterEach(noErrors);
@@ -283,7 +283,7 @@ describe("dogs and dogs", () => {
     it(`do not carry a friend along who fell off their head and turned around, at ${lag} ms`, () => {
       let most = 0;
       for (const [later, walk, wait] of [[120, 900, 0], [120, 900, 80], [120, 1050, 200], [120, 1200, 0], [160, 900, 0], [160, 1050, 0]]) {
-        const p = new Pack(park(2, { lv: 24, lag }), 2);
+        const p = new Pack(park(2, { lv: startOf("works") + 4, lag }), 2);
         const [a, b] = p.bots;
         p.idle(1500);
         p.t.game.world.set(a.e, { parent: null, pp: 0, x: 3 });
@@ -531,4 +531,87 @@ describe("dogs and dogs", () => {
       assert.ok(worst < 700 + lag, `two dogs overlapped for ${worst} ms`);
     });
   }
+});
+
+const snow = (): Level => level("snow", 160, 34).ground(0, 160, 24).spawn(1, 24).key(150, 24).door(155, 24).L;
+
+function cubes(p: Pack, cold: number) {
+  const out = { gap: 0, over: 0, frames: 0, shown: new Set<string>() };
+  const cube = p.bots[cold].e.id;
+  p.frames.push(() => {
+    for (const b of p.bots) {
+      const seen = p.t.client(b.sid).world.entities.filter((e) => e.kind === "dog");
+      const ice = seen.find((e) => e.id === cube)!;
+      const line = seen.filter((d) => d.parent === cube && Number(d.fields.lt) > 0).sort((a, z) => z.x - a.x);
+      if (line.length < p.n - 1) continue;
+      out.frames++;
+      out.shown.add(b.sid);
+      let edge = ice.x - DOG_W / 2;
+      for (const d of line) {
+        const gap = edge - (d.x + DOG_W / 2);
+        out.gap = Math.max(out.gap, gap);
+        out.over = Math.max(out.over, -gap);
+        edge = d.x - DOG_W / 2;
+      }
+    }
+  });
+  return out;
+}
+
+function shove(n: number, setup: { lag: number; jitter: number; early?: number }) {
+  const p = lab(n, snow(), setup);
+  const { world } = p.t.game;
+  for (const [i, b] of p.bots.entries()) world.set(b.e, { parent: null, pp: 0, x: i ? 30 - i * 1.6 : 32, y: 24, vx: 0, vy: 0, fz: i ? 0 : 5 });
+  p.idle(500 + setup.lag * 2);
+  const before = fixes(p.t, p);
+  for (const b of p.bots.slice(1)) b.move(1);
+  p.play(p.bots[1].wait(() => p.bots.slice(1).every((b) => b.e.lt), 8000, "the whole line"));
+  p.idle(400 + setup.lag * 2);
+  const seen = cubes(p, 0);
+  const x = p.bots[0].x;
+  p.idle(2000);
+  const label = JSON.stringify(setup);
+  assert.ok(p.bots[0].x > x + 5, `${label} moved ${p.bots[0].x - x}`);
+  assert.equal(seen.shown.size, n, `${label} every screen saw the whole line push`);
+  assert.ok(seen.gap < 0.08 && seen.over < 0.08, `${label} gap ${seen.gap.toFixed(3)}, overlap ${seen.over.toFixed(3)}`);
+  assert.deepEqual(fixes(p.t, p), before, `${label} nobody was corrected`);
+  for (const b of p.bots.slice(1)) b.move(0);
+  p.idle(2500 + setup.lag * 2);
+  assert.equal(p.bots[0].e.fz, 5);
+  const xs = p.bots.map((b) => b.x).sort((a, z) => a - z);
+  for (let i = 1; i < n; i++) assert.ok(xs[i] - xs[i - 1] > DOG_W - 0.05, `${label} overlap ${(DOG_W - xs[i] + xs[i - 1]).toFixed(2)}`);
+  assert.equal(p.deaths, 0);
+}
+
+describe("pushing a frozen friend", () => {
+  for (const [lag, jitter] of [[0, 0], [100, 30], [300, 40]] as const) {
+    for (const n of [2, 4, 8]) it(`${n - 1} push nose to tail on every screen at ${lag} ms`, () => shove(n, { lag, jitter }));
+  }
+
+  for (const lag of [0, 150, 300]) {
+    it(`works from every moment a level can start at, ${lag} ms`, () => {
+      for (let early = 1; early <= 20; early++) shove(3, { lag, jitter: lag / 6, early });
+    });
+  }
+
+  it("lets the pushers go where they stand when the cube bursts", () => {
+    for (const lag of [0, 150, 300]) for (let early = 0; early <= 20; early += 4) {
+      const p = lab(3, snow(), { lag, jitter: lag / 6, early });
+      const [a, b, c] = p.bots;
+      for (const [i, d] of p.bots.entries()) p.t.game.world.set(d.e, { parent: null, pp: 0, x: 32 - i * 1.6, y: 24, vx: 0, vy: 0, fz: i ? 0 : 5 });
+      p.idle(500 + lag * 2);
+      b.move(1);
+      c.move(1);
+      p.idle(1500 + lag);
+      let high = 24;
+      p.frames.push(() => { for (const d of [b, c]) high = Math.min(high, p.t.client(d.sid).world.mine!.y); });
+      a.move(1);
+      for (let i = 0; i < 5; i++) p.play(a.jump(48));
+      p.idle(1200 + lag * 2);
+      assert.equal(a.e.fz, 0);
+      assert.ok(high > 23, `${lag} ms, ${early} early: a pusher flew to ${high}`);
+      assert.equal(p.deaths, 0);
+      assert.equal(b.e.lt, 0);
+    }
+  });
 });

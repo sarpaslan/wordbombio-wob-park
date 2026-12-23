@@ -96,14 +96,23 @@ const doorX = (L: Level) => (L.door ? L.door.x + 1 : 0);
 
 const by = (bots: Bot[], dir: number) => (moves: (b: Bot, k: number) => Moves) => inOrder(bots, dir).map(moves);
 
+function* descend(b: Bot, x: number): Moves {
+  for (let ms = 40000; b.x > x - 0.8 || b.y < 30.9; ms -= 16) {
+    if (ms <= 0) throw new Error(`${b.sid} never got down, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
+    b.move(b.y > 30.9 ? -1 : 1);
+    yield;
+  }
+}
+
 const hello: Solution = (p) => {
   const L = p.level;
   const planks = L.solids.filter((s) => s.plank).map((s) => s.x + 2.6);
-  const out = [21, 34.6, 45.6, ...planks];
-  const back = [...L.water.map((s) => s.x + 3.4), ...L.traps.filter((t) => t.y > 28 && t.x > 5).map((t) => t.x + 2.8)];
+  const out = [27, 40.6, 51.6, ...planks];
+  const back = [...L.water.map((s) => s.x + 3.4), ...L.traps.filter((t) => t.y > 31 && t.x > 5).map((t) => t.x + 2.8)];
   file(p, p.bots, 1, 600, (b) =>
     (function* () {
-      yield* dash(b, L.w - 5, out);
+      yield* dash(b, L.w - 8.5, out);
+      yield* descend(b, L.movers[0].x);
       yield* dash(b, doorX(L), back);
       yield* into(b, doorX(L));
     })(),
@@ -168,36 +177,11 @@ const pile: Solution = (p) => {
 
 const heave: Solution = (p) => {
   const L = p.level;
-  const crates = p.all("crate");
-  const big = crates[crates.length - 1];
-  const spec = L.crates[crates.length - 1];
-  for (const c of crates.slice(0, -1)) {
+  for (const c of p.all("crate")) {
     p.each((b) => hold(b, 1, () => c.st === 3, "the crate to tip"));
     p.play(p.bots[0].wait(() => c.st === 0, 3000, "the crate to land"));
   }
-  const right = spec.x + spec.w;
-  file(p, p.bots, 1, 900, (b, k) => dash(b, k < spec.weight ? right + 0.9 + (spec.weight - 1 - k) * 1.5 : spec.x + 5.5 - (k - spec.weight) * 1.7));
-  const ground = spec.y + spec.h;
-  for (const b of inOrder(p.bots, -1)) {
-    for (let ms = 0; b.x > right && b.y < ground - 0.1 && ms < 4000; ms += 16) {
-      b.move(ms < 1500 ? -1 : 1);
-      p.frame();
-    }
-    b.move(0);
-  }
-  p.idle(200);
-  const crew = p.bots.filter((b) => b.x > right && b.y > ground - 0.1);
-  p.play(...crew.map((b) => hold(b, -1, () => big.st === 3, "the big one to tip")));
-  p.play(p.bots[0].wait(() => big.st === 0, 3000, "the big one to land"));
-  p.play(
-    ...by(p.bots, -1)((b, k) =>
-      (function* () {
-        yield* b.pause(k * 500);
-        yield* dash(b, doorX(L));
-        yield* into(b, doorX(L));
-      })(),
-    ),
-  );
+  file(p, p.bots, 1, 500, (b) => seq(dash(b, doorX(L)), into(b, doorX(L))));
 };
 
 const gates: Solution = (p) => {
@@ -393,11 +377,11 @@ describe("Sunny Meadow", () => {
   it("Hello, Park presses its own buttons for a dog that never jumps", () => {
     const p = pack(0, 1);
     const [a] = p.bots;
-    p.play(a.walk(20));
+    p.play(a.walk(26));
     a.move(1);
     p.idle(3000);
-    assert.ok(a.x < 22 && a.y === 16, "the first step needs a jump");
-    put(p, a, 32, 16);
+    assert.ok(a.x < 28 && a.y === 16, "the first step needs a jump");
+    put(p, a, 38, 16);
     p.t.advance(1200);
     assert.ok(p.last.includes("button"), p.last);
   });
@@ -406,9 +390,9 @@ describe("Sunny Meadow", () => {
     const p = pack(0, 1);
     const [a] = p.bots;
     const L = p.level;
-    put(p, a, L.springs[0].x + 3.5, 28);
+    put(p, a, L.springs[0].x + 3.5, 31);
     p.idle(200);
-    assert.ok(highest(p, a, a.jump()) > 23.2);
+    assert.ok(highest(p, a, a.jump()) > 26.2);
   });
 
   it("Puppy Pile keeps its key from a pile that is one dog short", () => {
@@ -450,21 +434,21 @@ describe("Sunny Meadow", () => {
     assert.ok(p.last.includes("hive"), p.last);
   });
 
-  it("Heave Ho can't be finished without both pits filled", () => {
+  it("Heave Ho can't be finished without its pits filled", () => {
     for (const n of COUNTS) {
-      const p = pack(2, n);
-      const L = p.level;
-      const [a] = p.bots;
-      for (const s of L.spikes) assert.ok(s.w >= 6);
-      const big = L.crates[L.crates.length - 1];
-      assert.ok(big.weight >= Math.ceil(n * 0.75));
-      put(p, a, 21.5, 24);
-      p.idle(200);
-      a.move(-1);
-      p.idle(60);
-      a.press(true);
-      p.t.advance(1200);
-      assert.ok(p.last.includes("water"), `${n}: ${p.last}`);
+      const L = buildLevel(2, n);
+      assert.equal(L.spikes.length, L.crates.length);
+      for (const s of L.spikes) {
+        const p = pack(2, n);
+        const [a] = p.bots;
+        put(p, a, s.x - 4, 24);
+        p.idle(200);
+        a.move(1);
+        while (a.x < s.x - 0.2 && !p.deaths) p.frame();
+        a.press(true);
+        p.t.advance(1200);
+        assert.ok(p.last.includes("spikes"), `${n}: ${p.last}`);
+      }
     }
   });
 
@@ -475,26 +459,32 @@ describe("Sunny Meadow", () => {
       const big = L.crates[L.crates.length - 1];
       const crate = p.all("crate")[L.crates.length - 1];
       const crew = p.bots.slice(0, big.weight - 1);
-      for (const [k, b] of crew.entries()) put(p, b, big.x + big.w + 0.9 + k * 1.55, 24);
+      for (const [k, b] of crew.entries()) put(p, b, big.x - 0.9 - k * 1.55, 24);
       p.idle(100);
-      for (const b of crew) b.move(-1);
+      for (const b of crew) b.move(1);
       p.idle(2500);
       assert.equal(crew.filter((b) => b.e.lt).length, big.weight - 1);
       assert.equal(crate.x, big.x);
     }
   });
 
-  it("Heave Ho gives the big crate back when it is pushed into the pond", () => {
-    const p = pack(2, 1);
-    const L = p.level;
-    const [a] = p.bots;
-    const spec = L.crates[1];
-    const crate = p.all("crate")[1];
-    put(p, a, spec.x - 0.9, 24);
-    p.play(hold(a, 1, () => crate.st === 3, "the pond"));
-    p.idle(2500);
-    assert.equal(crate.x, spec.x);
-    assert.equal(p.deaths, 0, p.last);
+  it("Heave Ho's crates move for a pack that stands on each other", () => {
+    for (const n of COUNTS.slice(1)) {
+      const p = pack(2, n);
+      const L = p.level;
+      for (const [i, spec] of L.crates.entries()) {
+        const crate = p.all("crate")[i];
+        for (const b of p.bots.slice(spec.weight)) put(p, b, L.w - 4 - b.i * 0.1, 19.5);
+        stack(p, p.bots.slice(0, spec.weight), spec.x - 0.9, 24);
+        const [low, ...riders] = p.bots.slice(0, spec.weight);
+        low.move(1);
+        p.idle(2000);
+        assert.ok(crate.x > spec.x + 3, `${n} dogs, crate ${i}, moved ${crate.x - spec.x}`);
+        for (const b of riders) assert.ok(b.y < 23, `${n} dogs: ${b.sid} fell off`);
+        low.move(0);
+        p.idle(300);
+      }
+    }
   });
 
   it("Hold the Gate stays shut for holders that are one short, and opens from the far side", () => {
@@ -559,18 +549,17 @@ describe("Sunny Meadow", () => {
     assert.equal(p.deaths, 0, p.last);
   });
 
-  it("Heave Ho gives a small crate back when it is pushed the wrong way, and can still be cleared", () => {
+  it("Heave Ho gives a crate back when it is pushed the wrong way, and can still be cleared", () => {
     for (const n of COUNTS) {
       const p = pack(2, n);
       const L = p.level;
-      for (const [i, spec] of L.crates.slice(0, -1).entries()) {
+      const [a, ...rest] = p.bots;
+      for (const b of rest) put(p, b, L.w - 4 - b.i * 0.1, 19.5);
+      for (const [i, spec] of L.crates.entries()) {
         const weight = spec.weight;
         spec.weight = 1;
         const crate = p.all("crate")[i];
-        const pit = L.spikes[0];
-        if (i) p.t.game.world.set(p.all("crate")[0], { x: pit.x, y: pit.y + pit.h });
-        const [a, ...rest] = p.bots;
-        for (const b of rest) put(p, b, L.water[1].x + 11 + b.i * 0.1, 24);
+        for (let k = 0; k < i; k++) p.t.game.world.set(p.all("crate")[k], { x: L.spikes[k].x, y: L.spikes[k].y + L.spikes[k].h });
         put(p, a, spec.x + spec.w + 0.9, 24);
         p.play(hold(a, -1, () => crate.st === 3, "the pond on the left"));
         p.idle(2500);
@@ -578,8 +567,8 @@ describe("Sunny Meadow", () => {
         assert.equal(crate.x, spec.x, `${n} dogs, crate ${i}`);
       }
       assert.equal(p.deaths, 0, p.last);
-      p.t.game.world.set(p.all("crate")[0], { x: L.crates[0].x, y: 24 });
-      for (const b of p.bots) put(p, b, 21 + b.i * 1.55, 24);
+      for (const [k, spec] of L.crates.entries()) p.t.game.world.set(p.all("crate")[k], { x: spec.x, y: 24 });
+      for (const b of p.bots) put(p, b, 10.5 + b.i * 1.55, 24);
       p.idle(300);
       heave(p);
       p.idle(400);

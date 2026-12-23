@@ -1,8 +1,8 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CAUSES, DOG_H, level, type Level } from "../client/levels.js";
+import { CAUSES, DOG_H, DOG_W, level, startOf, type Level } from "../client/levels.js";
 import { clockOf, pathAt } from "../client/world.js";
-import { flat, lab, noErrors, Pack, park, type Bot } from "./play.js";
+import { flat, lab, noErrors, Pack, park, type Bot, type Moves } from "./play.js";
 
 afterEach(noErrors);
 
@@ -55,7 +55,7 @@ describe("scales, rafts and crumbs", () => {
   });
 });
 
-describe("wind, ice, belts and the leash", () => {
+describe("wind, ice and belts", () => {
   it("wind pushes a lone dog, spares one behind a crate, and barely moves a stack", () => {
     const p = lab(3, flat("wind").crate(30, TOP, 3, 3, 3).wind(0, 10, 60, 15, -4, 0).L);
     put(p, 0, 20);
@@ -95,38 +95,278 @@ describe("wind, ice, belts and the leash", () => {
     assert.ok(Math.abs(a.x - 58) < 0.3, `the belt carried it to ${a.x}`);
   });
 
-  it("a leash holds two dogs together and lets one hang from the other", () => {
-    const L: Level = level("leash", 60, 40).ground(0, 20, 20).ground(30, 60, 20).spawn(1, 20).key(50, 20).door(54, 20).set({ leash: 5 }).L;
-    const p = lab(2, L);
-    const [a, b] = p.bots;
-    put(p, 0, 12, 20);
-    put(p, 1, 16, 20);
-    a.move(-1);
-    p.idle(1500);
-    assert.ok(b.x - a.x < 6.6, `stretched to ${b.x - a.x}`);
-    a.move(0);
-    put(p, 0, 17, 20);
-    put(p, 1, 21, 22);
-    p.idle(1500);
-    assert.equal(p.deaths, 0, p.last);
-    assert.ok(b.y > 21.5 && b.y < 27, `it hangs at ${b.y}`);
-  });
 });
 
-describe("the leash", () => {
-  it("hauls everyone who hangs back up over the edge", () => {
-    const L: Level = level("haul", 60, 40).ground(0, 30, 20).spawn(1, 20).key(10, 20).door(5, 20).set({ leash: 5 }).L;
-    const p = lab(3, L);
-    put(p, 0, 24, 20);
-    put(p, 1, 28, 20);
-    put(p, 2, 30.9, 23);
+const field = (name: string, x0 = 20, x1 = 60) => level(name, 100, 34).ground(0, x0, TOP).ground(x0, x1, TOP, { ice: 1 }).ground(x1, 100, TOP).spawn(1, TOP).key(90, TOP).door(96, TOP);
+
+const ice = (p: Pack, i: number, vx = 0) => p.t.game.world.set(p.bots[i].e, { fz: 5, vx });
+
+const fz = (b: Bot) => Number(b.e.fz);
+
+function* taps(b: Bot, n = 5): Moves {
+  for (let i = 0; i < n; i++) {
+    b.press(true);
+    yield* b.pause(48);
+    b.press(false);
+    yield* b.pause(48);
+  }
+}
+
+describe("frost jets and ice cubes", () => {
+  it("a jet freezes only while it blows, and a low one can be jumped", () => {
+    const p = lab(2, field("jets").frost(10, TOP, 2, 6, 3, 1).frost(40, TOP, 2, 1.25).L);
+    const [a, b] = p.bots;
+    p.play(a.wait(() => ((p.t.game.world.tick - Number(p.t.game.world.data!.at)) / 60) % 3 > 1.1, 5000, "the lull"));
+    put(p, 0, 11);
     p.idle(1000);
-    assert.ok(p.bots[2].y > 21.5, `hangs at ${p.bots[2].y}`);
-    p.bots[0].move(-1);
-    p.bots[1].move(-1);
-    p.idle(5000);
+    assert.equal(fz(a), 0);
+    p.idle(1500);
+    assert.equal(fz(a), 5);
+    put(p, 1, 34);
+    b.move(1);
+    p.play(b.wait(() => b.x > 38.4, 3000, "the jet"), b.wait(() => b.x > 38.2, 3000, "the jet"));
+    b.press(true);
+    p.play(b.wait(() => b.x > 43, 3000, "the far side"));
+    assert.equal(fz(b), 0);
+  });
+
+  it("five taps free it, holding the button does not, and it has a moment before the next chill", () => {
+    const p = lab(1, field("taps").frost(10, TOP, 2, 6).L);
+    const [a] = p.bots;
+    put(p, 0, 11);
+    p.idle(200);
+    assert.equal(fz(a), 5);
+    a.press(true);
+    p.idle(2000);
+    assert.equal(fz(a), 4);
+    a.press(false);
+    p.idle(50);
+    p.play(taps(a, 3));
+    assert.equal(fz(a), 1);
+    let top = a.y;
+    p.frames.push(() => { top = Math.min(top, a.y); });
+    p.play(taps(a, 1));
+    assert.equal(fz(a), 0);
+    p.idle(400);
+    assert.ok(top < TOP - 2.4, `it burst up to ${top}`);
+    assert.equal(fz(a), 0);
+    p.idle(800);
+    assert.equal(fz(a), 5);
+  });
+
+  it("keeps its speed on ice, stops on snow and ignores the arrows", () => {
+    const p = lab(2, field("slide").L);
+    put(p, 0, 22);
+    put(p, 1, 70);
+    ice(p, 0, 7);
+    ice(p, 1, 7);
+    for (const b of p.bots) b.move(-1);
+    p.idle(8000);
+    assert.ok(p.bots[0].x > 40 && p.bots[0].x < 43, `on ice to ${p.bots[0].x}`);
+    assert.ok(p.bots[1].x > 74 && p.bots[1].x < 76, `on snow to ${p.bots[1].x}`);
+  });
+
+  it("spikes spare the cube, a thaw over them jumps clear, and a bed that is too wide wins", () => {
+    for (const [w, dies] of [[4, false], [14, true]] as const) {
+      const p = lab(1, field("bed").spikes(30, TOP, w).L);
+      const [a] = p.bots;
+      put(p, 0, 30 + w / 2);
+      ice(p, 0);
+      p.idle(2000);
+      assert.equal(p.deaths, 0);
+      a.move(1);
+      p.play(taps(a));
+      assert.equal(p.deaths, 0, "the thaw itself never kills");
+      p.idle(1500);
+      assert.equal(p.deaths > 0, dies, p.last);
+    }
+  });
+
+  it("floats, carries a friend across and leaves the water with a jump", () => {
+    const L: Level = level("pond", 60, 34).ground(0, 20, TOP).water(20, 28, TOP + 1).ground(28, 60, TOP).spawn(1, TOP).key(50, TOP).door(54, TOP).L;
+    const p = lab(2, L);
+    const [a, b] = p.bots;
+    put(p, 0, 18);
+    ice(p, 0, 7);
+    p.idle(1200);
+    ride(p, 1, a);
+    p.idle(200);
+    assert.ok(a.y > TOP + 1 && a.y < TOP + 2.5, `it floats at ${a.y}`);
+    p.play(a.wait(() => a.x > 27, 20000, "the far bank"));
+    assert.ok(Math.abs(b.x - a.x) < 0.1 && Math.abs(b.y - a.y + DOG_H) < 0.05, "the friend rides along");
+    p.play(function* (): Moves { yield* b.hop(30.5); }());
+    a.move(1);
+    p.play(taps(a));
+    p.play(a.wait(() => a.x > 28.5 && a.ground, 3000, "the bank"));
     assert.equal(p.deaths, 0, p.last);
-    assert.ok(p.bots.every((b) => Math.abs(b.y - 20) < 0.01), p.bots.map((b) => `${b.x.toFixed(1)},${b.y.toFixed(1)}`).join(" "));
+  });
+
+  it("one friend pushes it, more push faster, and two sides cancel out", () => {
+    const pace: number[] = [];
+    for (const n of [2, 4]) {
+      const p = lab(n, field("push").L);
+      put(p, 0, 70);
+      ice(p, 0);
+      for (let i = 1; i < n; i++) put(p, i, 70 - i * 1.6);
+      for (const b of p.bots.slice(1)) b.move(1);
+      p.idle(1500);
+      const x = p.bots[0].x;
+      p.idle(1000);
+      pace.push(p.bots[0].x - x);
+      assert.equal(fz(p.bots[0]), 5);
+    }
+    assert.ok(pace[0] > 3 && pace[1] > pace[0] + 0.5, `${pace}`);
+    const p = lab(3, field("tug").L);
+    put(p, 0, 70);
+    ice(p, 0);
+    put(p, 1, 68);
+    put(p, 2, 72);
+    p.bots[1].move(1);
+    p.bots[2].move(-1);
+    p.idle(1500);
+    assert.ok(Math.abs(p.bots[0].x - 70) < 0.3, `${p.bots[0].x}`);
+  });
+
+  it("a cube that hits a cube sends it on without the two ever overlapping", () => {
+    const p = lab(2, field("two").L);
+    const [a, b] = p.bots;
+    put(p, 0, 22);
+    put(p, 1, 30);
+    ice(p, 0, 7);
+    ice(p, 1);
+    let near = 9;
+    p.frames.push(() => { near = Math.min(near, b.x - a.x); });
+    p.idle(7000);
+    assert.ok(near > DOG_W - 0.05, `${near}`);
+    assert.ok(b.x > 38, `${b.x}`);
+    assert.equal(fz(a) + fz(b), 10);
+  });
+
+  it("frozen in the air it drops, lands and holds a friend up", () => {
+    const p = lab(2, field("drop").frost(10, TOP - 4, 3, 3).L);
+    const [a, b] = p.bots;
+    put(p, 0, 11.5, TOP - 6);
+    p.idle(1200);
+    assert.equal(fz(a), 5);
+    assert.equal(a.y, TOP);
+    put(p, 1, 11.5, TOP - 3.4);
+    p.t.game.world.set(b.e, { th: 200 });
+    p.idle(500);
+    assert.ok(Math.abs(b.y - TOP + DOG_H) < 0.02, `${b.y}`);
+  });
+
+  it("frozen on a friend's head it is carried, and thawing there hops off it", () => {
+    const p = lab(2, field("hat").L);
+    const [a, b] = p.bots;
+    put(p, 0, 6);
+    ride(p, 1, a);
+    p.idle(100);
+    ice(p, 1);
+    p.play(a.walk(16));
+    assert.ok(Math.abs(b.x - a.x) < 0.8 && Math.abs(b.y - TOP + DOG_H) < 0.02, `${b.x}, ${b.y}`);
+    b.move(1);
+    p.play(taps(b));
+    b.move(0);
+    p.idle(900);
+    assert.equal(b.y, TOP);
+    assert.equal(p.deaths, 0);
+  });
+
+  it("frozen under a friend it takes the friend along, and the friend jumps off with its speed", () => {
+    const p = lab(2, field("sled").L);
+    const [a, b] = p.bots;
+    put(p, 0, 22);
+    ride(p, 1, a);
+    p.idle(100);
+    ice(p, 0, 7);
+    p.idle(800);
+    assert.ok(a.x > 26 && Math.abs(b.x - a.x) < 0.1, `${a.x}, ${b.x}`);
+    const x = b.x;
+    p.play(b.jump(400));
+    p.idle(200);
+    assert.ok(b.x > x + 3, `it flew ${b.x - x}`);
+    assert.equal(p.deaths, 0);
+  });
+
+  it("carries the key as a cube, and slides into the doorway with it", () => {
+    const L: Level = level("home", 60, 34).ground(0, 60, TOP, { ice: 1 }).spawn(1, TOP).key(10, TOP).door(30, TOP).L;
+    const p = lab(1, L);
+    const [a] = p.bots;
+    p.play(a.walk(11, 9000, 0.8));
+    assert.equal(p.all("key")[0].parent, a.e.id);
+    put(p, 0, 18);
+    ice(p, 0, 7);
+    p.play(a.wait(() => a.home, 6000, "the door to take the cube in"));
+    assert.equal(p.deaths, 0);
+  });
+
+  it("stands frozen in a doorway without keeping the others out", () => {
+    const L: Level = level("way", 60, 34).ground(0, 60, TOP).spawn(1, TOP).key(10, TOP).door(30, TOP).L;
+    const p = lab(3, L);
+    put(p, 0, 31);
+    ice(p, 0);
+    p.idle(500);
+    assert.ok(!p.bots[0].home);
+    p.play(p.bots[1].walk(11, 9000, 0.8));
+    p.bots[1].move(1);
+    p.bots[2].move(1);
+    p.idle(6000);
+    assert.ok(p.t.game.state.lv > 0 && p.deaths === 0);
+    assert.ok(p.t.game.state.phase !== 0 || p.bots.every((b) => b.home), p.bots.map((b) => `${b.x.toFixed(1)} ${b.home}`).join(" "));
+  });
+
+  it("stops at a closed gate, a crate and a wall, and moves none of them", () => {
+    const p = lab(3, field("stop").gate(34, TOP, 6).crate(74, TOP, 4, 3, 1).L);
+    put(p, 0, 22);
+    put(p, 1, 70);
+    put(p, 2, 98);
+    ice(p, 0, 7);
+    ice(p, 1, 7);
+    ice(p, 2, 7);
+    p.idle(4000);
+    assert.ok(Math.abs(p.bots[0].x - 33.25) < 0.1, `${p.bots[0].x}`);
+    assert.ok(Math.abs(p.bots[1].x - 73.25) < 0.1, `${p.bots[1].x}`);
+    assert.equal(p.all("crate")[0].x, 74);
+    assert.ok(p.bots[2].x <= 99.25);
+    assert.ok(p.bots.every((b) => fz(b) === 5));
+  });
+
+  it("the snowball rolls over a cube like over anybody else", () => {
+    const p = lab(1, field("ball").roll("ball", 3, [[0, -5, TOP - 3], [6, 60, TOP - 3]]).L);
+    put(p, 0, 30);
+    ice(p, 0);
+    p.idle(5000);
+    assert.ok(p.last.includes("ball"), p.last);
+  });
+
+  it("bowls a standing friend out of the way", () => {
+    const p = lab(2, field("bowl").L);
+    const [a, b] = p.bots;
+    put(p, 0, 22);
+    put(p, 1, 28);
+    ice(p, 0, 7);
+    let top = TOP;
+    p.frames.push(() => { top = Math.min(top, b.y); });
+    p.idle(2500);
+    assert.ok(top < TOP - 0.4, `${top}`);
+    assert.equal(fz(b), 0);
+    assert.equal(p.deaths, 0);
+    assert.ok(a.x > 31, `${a.x}`);
+  });
+
+  it("a restart thaws everybody, and a dog that just joined cannot be frozen", () => {
+    const p = lab(2, field("again").spikes(70, TOP, 3).frost(10, TOP, 2, 6).L);
+    ice(p, 0);
+    p.t.game.world.set(p.bots[1].e, { nw: 1, x: 11, y: TOP, parent: null });
+    p.idle(500);
+    assert.equal(fz(p.bots[1]), 0);
+    assert.equal(fz(p.bots[0]), 5);
+    put(p, 1, 71.5);
+    p.t.game.world.set(p.bots[1].e, { nw: 0 });
+    p.idle(3000);
+    assert.equal(p.deaths, 1);
+    assert.equal(fz(p.bots[0]), 0);
+    assert.ok(p.bots[0].x < 6);
   });
 });
 
@@ -634,7 +874,7 @@ describe("found by the level authors", () => {
     }
   });
 
-  for (const [stage, lv, lift, sides] of [["2-5", 9, 1, [-1]], ["3-3", 12, 1, [1]], ["6-2", 26, 0, [-1, 1]]] as const) {
+  for (const [stage, lv, lift, sides] of [["2-5", startOf("pier") + 4, 1, [-1]], ["3-3", startOf("night") + 2, 1, [1]], ["6-2", startOf("stars") + 1, 0, [-1, 1]]] as const) {
     it(`keeps dogs at the edge of the lift in ${stage} when it rises past a floor`, () => {
       for (const n of [2, 8]) {
         for (const side of sides) {

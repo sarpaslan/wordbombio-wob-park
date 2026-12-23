@@ -118,10 +118,14 @@ export const EMBER = { angle: -Math.PI / 2, spread: Math.PI * 2, speed: 130, lif
 export const SNOW = { angle: -Math.PI * 0.75, spread: 1.1, speed: 70, life: 600, gravity: 170, size: 2, jitter: 8, colors: ["#ffffff", "#dcebfa", "#a9c8e8"] };
 export const SWEAT = { angle: -Math.PI / 2, spread: 1.6, speed: 34, life: 420, gravity: 130, size: 1, jitter: 2, colors: ["#9fe6ff", "#ffffff"] };
 export const STARS = { angle: -Math.PI / 2, spread: Math.PI * 2, speed: 55, life: 480, gravity: 30, size: 2, jitter: 2, colors: ["#fff3a3", "#ffffff"] };
+export const TUNE = [["#7eb6ff", "#ffffff"], ["#7be4e0", "#ffffff"], ["#96e6a1", "#ffffff"], ["#ffe07a", "#ffffff"], ["#ffb27a", "#ffffff"], ["#ff9ed2", "#ffffff"]].map((colors) => ({ angle: -Math.PI / 2, spread: Math.PI * 2, speed: 62, life: 460, gravity: 50, size: 1, jitter: 4, colors }));
+export const STREAK = { angle: Math.PI * 0.96, spread: 0.06, speed: 230, life: 900, gravity: 0, size: 1, jitter: 0, colors: ["#ffffff", "#dcebfa", "#a9c8e8"] };
 const SWIRLS = [["#ff9a3d", "#ffd34d"], ["#3fc4ff", "#a8f0ff"], ["#ff6fc0", "#ffc4ea"], ["#5fe08a", "#c8ffd0"]];
 export const SWIRL = SWIRLS.map((colors) => ({ angle: -Math.PI / 2, spread: Math.PI * 2, speed: 26, life: 620, gravity: 0, size: 1, jitter: 10, colors }));
 export const WISP = { angle: -Math.PI / 2, spread: 2, speed: 8, life: 500, gravity: -10, size: 2, jitter: 8, colors: ["#6a5ac8", "#b2a6ff"] };
 export const EMBERS = { angle: -Math.PI * 0.75, spread: 1.1, speed: 70, life: 420, gravity: 170, size: 1, jitter: 8, colors: ["#ffb12e", "#ff6b3d", "#d9cbb0"] };
 export const BURST = SWIRLS.map((colors) => ({ angle: -Math.PI / 2, spread: Math.PI * 2, speed: 80, life: 420, gravity: 0, size: 2, jitter: 4, colors }));
 export const DRIFT_R = { angle: 0.15, spread: 0.3, speed: 150, life: 420, gravity: 20, size: 1, jitter: 4, colors: ["#ffffff", "#dcebfa"] };
+export const FROST = { angle: -Math.PI / 2, spread: 0.9, speed: 34, life: 520, gravity: -24, size: 1, jitter: 6, colors: ["#ffffff", "#d8f4ff", "#9fdcf5"] };
+export const SHARD = { angle: -Math.PI / 2, spread: 2.6, speed: 78, life: 520, gravity: 230, size: 1, jitter: 8, colors: ["#ffffff", "#c4efff", "#7fcdec"] };
 export const DRIFT_L = { ...DRIFT_R, angle: Math.PI - 0.15 };

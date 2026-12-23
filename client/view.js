@@ -122,6 +122,29 @@ export function follow(L, dt, now) {
   }
 }
 
+const RUN_WIDE = 14;
+const RUN_HIGH = 15;
+
+export function ride(L, x, y, at, dt, now) {
+  if (V.cut) V.goal = Math.max(2, Math.min(V.S0, Math.floor(Math.min(V.cw / (RUN_WIDE * TILE), (V.ch - V.padPx) / (RUN_HIGH * TILE)))));
+  if (V.S !== V.goal) scale(V.goal);
+  const S = V.S;
+  const usable = Math.max(40, V.h - V.pad);
+  const far = Math.max(0, Math.round((L.w * TILE - V.w) * S));
+  V.px = Math.max(0, Math.min(far, Math.round(x * TILE * S) - Math.round(at * V.w * S)));
+  V.camX = V.px / S;
+  const goal = Math.min(L.h * TILE - usable, y * TILE - usable * (V.portrait ? 0.64 : 0.57));
+  if (V.cut) focusY = goal;
+  else focusY += (goal - focusY) * (1 - Math.exp(-dt / 260));
+  V.cut = false;
+  V.camY = focusY;
+  V.py = Math.round(focusY * S);
+  if (quake > 0) {
+    quake -= dt;
+    V.py += Math.round(Math.sin(now / 18) * Math.min(1, quake / 120) * S);
+  }
+}
+
 export function blit(img, ax, ay) {
   const S = V.S;
   const x = Math.round(ax * S) - V.px;

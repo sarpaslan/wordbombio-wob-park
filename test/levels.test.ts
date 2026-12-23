@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildLevel, CHAPTERS, DOG_H, DOG_W, LEVEL_COUNT, PER_CHAPTER, type Level, type Rect } from "../client/levels.js";
+import { buildLevel, CHAPTERS, DOG_H, DOG_W, LEVEL_COUNT, placeOf, startOf, type Level, type Rect } from "../client/levels.js";
 import def, { dress } from "../client/world.js";
 import { decoProblems } from "./deco.js";
 
@@ -16,18 +16,22 @@ const every = (check: (L: Level, n: number, at: string) => void) => {
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
 
 describe("levels", () => {
-  it("come in six chapters of five", () => {
-    assert.deepEqual(CHAPTERS.map((c) => c.id), ["meadow", "pier", "night", "peaks", "works", "stars"]);
-    assert.ok(CHAPTERS.every((c) => c.levels.length === PER_CHAPTER));
-    assert.equal(LEVEL_COUNT, 30);
+  it("come in six chapters of five, with a song before and after the snow", () => {
+    assert.deepEqual(CHAPTERS.map((c) => c.id), ["meadow", "pier", "night", "express", "peaks", "drill", "works", "stars"]);
+    assert.ok(CHAPTERS.every((c) => c.levels.length === (c.bonus ? 1 : 5)));
+    assert.deepEqual(CHAPTERS.filter((c) => c.bonus).map((c) => c.id), ["express", "drill"]);
+    assert.deepEqual(CHAPTERS.filter((c) => !c.bonus).map((c) => c.theme), [0, 1, 2, 3, 4, 5]);
+    assert.equal(LEVEL_COUNT, 32);
+    assert.deepEqual([startOf("express"), startOf("peaks"), startOf("drill"), startOf("works")].map((lv) => buildLevel(lv, 4).stage), ["BONUS", "4-1", "BONUS", "5-1"]);
+    for (let lv = 0; lv < LEVEL_COUNT; lv++) assert.equal(Boolean(buildLevel(lv, 4).song), Boolean(CHAPTERS[placeOf(lv).chapter].bonus));
     assert.equal(new Set(Array.from({ length: LEVEL_COUNT }, (_, lv) => buildLevel(lv, 4).name)).size, LEVEL_COUNT, "every name is its own");
   });
 
   it("have a spawn, a key and a door inside the level", () => {
     every((L, _, at) => {
-      assert.ok(L.spawn && L.key && L.door, `${at} misses something`);
-      assert.ok(L.w <= 240 && L.h <= 60, `${at} is ${L.w} x ${L.h}`);
-      assert.ok(L.door.x >= 0 && L.door.x + L.door.w <= L.w && L.key.x >= 0 && L.key.x + 1 <= L.w, `${at} keeps the key and door inside`);
+      assert.ok(L.spawn && (L.key || L.song) && L.door, `${at} misses something`);
+      assert.ok(L.w <= (L.song ? 1000 : 240) && L.h <= 60, `${at} is ${L.w} x ${L.h}`);
+      assert.ok(L.door.x >= 0 && L.door.x + L.door.w <= L.w && (!L.key || (L.key.x >= 0 && L.key.x + 1 <= L.w)), `${at} keeps the key and door inside`);
       const { door } = L;
       assert.ok(L.solids.some((s) => Math.abs(s.y - (door.y + door.h)) < 0.01 && s.x <= door.x && s.x + s.w >= door.x + door.w), `${at} stands its door on the ground`);
     });
@@ -66,7 +70,7 @@ describe("levels", () => {
 
   it("start every dog on solid ground, clear of everything and each other", () => {
     every((L, n, at) => {
-      const spots = L.spots.slice(0, n);
+      const spots = L.spots.slice(0, L.song ? 1 : n);
       for (const [i, s] of spots.entries()) {
         const body = { x: s.x - DOG_W / 2, y: s.y - DOG_H, w: DOG_W, h: DOG_H };
         const where = `${at} slot ${i}`;

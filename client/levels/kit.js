@@ -20,7 +20,9 @@ export const PHYS = {
 
 export const PUSH = { SPEED: 3.4, BONUS: 0.5, ACCEL: 9, BRAKE: 16, ICE_BRAKE: 1.4, HEAVE: 14, TEETER: 12 };
 export const BOMB = { FUSE: 6, HOLD: 40, PLANT: 1.6, BLAST: 3.4, BACK: 2 };
+export const FROST = { TAPS: 5, WARM: 45, MERCY: 12, ICE: 1.2, SNOW: 5, HEAD: 30, WATER: 0.7, DRAFT: 0.9, LIFT: 60, CALM: 15, WARN: 0.5 };
 export const LIGHT = 5;
+export const POUNCE = 45;
 
 function arc(speed, drop, grav) {
   const dt = 1 / PHYS.TICK;
@@ -58,9 +60,10 @@ export const plateWidth = (need) => need * DOG_W + 1.5;
 
 export function level(name, w, h) {
   const L = {
-    name, w, h, chapter: 0, grav: 1, leash: 0, dark: 0, chase: null, lantern: null,
+    name, w, h, chapter: 0, grav: 1, dark: 0, chase: null, lantern: null, song: null, rail: 0, out: 0, hunter: null,
     solids: [], spikes: [], water: [], crates: [], plates: [], gates: [], movers: [], springs: [], traps: [], naps: [], ghosts: [],
-    scales: [], rafts: [], crumbs: [], winds: [], stomps: [], saws: [], bombs: [], walls: [], words: [], portals: [], lamps: [],
+    scales: [], rafts: [], crumbs: [], winds: [], frosts: [], stomps: [], saws: [], bombs: [], walls: [], words: [], portals: [], lamps: [],
+    notes: [], tiles: [], drums: [], bursts: [], slams: [], shoves: [], steps: [], pipes: [], cars: [], tunnels: [], backs: [], line: [], way: [],
     signs: [], deco: [], key: null, door: null, spawn: null, spots: [],
   };
   const add = (list, item) => {
@@ -91,6 +94,7 @@ export function level(name, w, h) {
     raft: (x, y, rw, hold, sink = 2.5) => add("rafts", { x, y, w: rw, h: 0.75, hold, sink }),
     crumb: (x, y, cw = 2, ch = 1) => add("crumbs", { x, y, w: cw, h: ch }),
     wind: (x, y, ww, wh, vx, vy, period = 0, on = 0, at = 0) => add("winds", { x, y, w: ww, h: wh, vx, vy, period, on, at }),
+    frost: (x, top, fw, fh, period = 0, on = 0, at = 0) => add("frosts", { x, y: top - fh, w: fw, h: fh, period, on, at }),
     stomp: (x, y, sw, sh, drop, period, at = 0) => add("stomps", { x, y, w: sw, h: sh, drop, period, at }),
     saw: (x, y, r, path, period, at = 0) => add("saws", { x, y, r, path, period, at }),
     bomb: (x, top, fuse = BOMB.FUSE) => add("bombs", { x, y: top, fuse }),
@@ -198,7 +202,6 @@ export function standSpots(L) {
     }
   }
   if (!row.length) row.push(base);
-  if (L.leash) row.sort((a, b) => a - b);
   const out = [];
   for (let s = 0; s < 8; s++) out.push({ x: row[s % row.length], y: sp.y - Math.floor(s / row.length) * (DOG_H + 0.5) });
   return out;

@@ -1,12 +1,12 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, DOG_W } from "../client/levels.js";
+import { DOG_H, DOG_W, startOf } from "../client/levels.js";
 import { clockOf, gatesOpen, pathAt } from "../client/world.js";
 import { clears, dogOf, noErrors, Pack, park, type Bot, type Ent, type Moves } from "./play.js";
 
 afterEach(noErrors);
 
-const FIRST = 5;
+const FIRST = startOf("pier");
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 const thing = (p: Pack, kind: string, i: number, s?: number): Ent => {
@@ -451,7 +451,10 @@ describe("2-2 Shh, Cat Nap", () => {
         put(p, p.bots[0], nap.x + 1, nap.y);
         p.idle(200);
         p.bots[0].press(true);
-        p.idle(200);
+        p.idle(500);
+        assert.equal(p.deaths, 0, `${n} dogs: the cat gets angry first`);
+        assert.ok(p.bots[0].e.wk);
+        p.idle(400);
         assert.match(p.last, /cat/, `${n} dogs`);
       });
     }

@@ -36,8 +36,8 @@ export const P = {
 const BY = { crate: "crates", lift: "lifts", raft: "rafts", crumb: "crumbs", ghost: "ghosts", bomb: "bombs", wall: "walls", spell: "spells", lamp: "lamps" };
 const FROM = { crate: "crates", lift: "movers", raft: "rafts", crumb: "crumbs", ghost: "ghosts", bomb: "bombs", wall: "walls", spell: "words", lamp: "lamps" };
 const HOLD = 360;
-const STILL = 45;
-const CLOSED = 25;
+const STILL = 33;
+const CLOSED = 13;
 const SETTLE = 130;
 const WAIT = 40;
 const DOGS = 8;
@@ -55,6 +55,7 @@ let stale = 0;
 let known = 0;
 let levelKey = "";
 let begun = 0;
+let ending = 0;
 const spare = { x: 0, y: 0 };
 const chased = { x: 0, y: 0 };
 const bodies = [];
@@ -392,6 +393,10 @@ function leave(r, now) {
 function dying(now) {
   const data = P.data;
   P.end = typeof data.run === "number" && data.run !== begun;
+  if (P.end && ending !== data.run) {
+    ending = data.run;
+    mark = known;
+  }
   P.still = P.end ? P.tick - (data.at - STILL) : -1e9;
   if (P.death) {
     for (const r of P.death.victims) {
@@ -410,7 +415,6 @@ function dying(now) {
   }
   if (!P.end) return;
   if (P.still >= 0) for (const r of P.dogs) if (r && !r.gone && !r.dead && !r.f.in && r.run !== data.run) leave(r, now);
-  if (P.still < STILL - CLOSED) mark = known;
   if (P.tick < data.at) return;
   let back = !P.door || P.door.born > mark;
   for (const r of P.dogs) if (r && r.f.rs !== data.run) back = false;
@@ -473,6 +477,7 @@ function level() {
   stale = P.L ? known : 0;
   P.death = null;
   begun = d ? d.run || 0 : 0;
+  ending = begun;
   P.L = levelOf(d);
   P.plates.length = 0;
   P.open.length = 0;

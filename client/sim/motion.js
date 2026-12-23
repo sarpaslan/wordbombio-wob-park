@@ -53,6 +53,10 @@ export function gustAt(z, clock) {
   return Math.min(1, t / RAMP, (z.on - t) / RAMP);
 }
 
+export function frostAt(z, clock) {
+  return !z.period || wrap(clock / TICK + z.at, z.period) < z.on;
+}
+
 export function chaseAt(c, clock, out) {
   const t = clock / TICK;
   const pts = c.points;

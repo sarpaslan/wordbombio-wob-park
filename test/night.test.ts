@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H } from "../client/levels.js";
+import { DOG_H, startOf } from "../client/levels.js";
 import { clockOf, pathAt } from "../client/world.js";
 import { clears, noErrors, Pack, park, type Bot, type Ent, type Moves } from "./play.js";
 
@@ -10,7 +10,7 @@ const clocks = new WeakMap<Bot, () => number>();
 const views = new WeakMap<Bot, (kind: string) => Ent[]>();
 const seen = (b: Bot, kind: string) => views.get(b)?.(kind) ?? b.pack.all(kind);
 
-const NIGHT = 10;
+const NIGHT = startOf("night");
 const SHY = 0;
 const GRUMPY = 1;
 const MOTH = 2;

@@ -1,6 +1,6 @@
 import { TILE, frames, marksOf, sprite } from "./art.js";
-import { gustAt, lettersDone, pathAt, stompAt, stompPhase, TICK } from "./world.js";
-import { BOMB, DOG_H } from "./levels.js";
+import { POUNCE, frostAt, gustAt, lettersDone, pathAt, stompAt, stompPhase, TICK } from "./world.js";
+import { BOMB, DOG_H, FROST } from "./levels.js";
 import { P, clockFor, onLift, recOf } from "./picture.js";
 import { blit, facing, fill, g, near, part, seen, shake, slanted } from "./view.js";
 import * as fx from "./fx.js";
@@ -65,7 +65,7 @@ function ring(r) {
 
 export function setProps(level) {
   L = level;
-  t = L.chapter;
+  t = L.theme;
   A.crates = L.crates.map((c) => ({ img: sprite(`crate:${c.w}:${c.h}:${t}`), marks: marksOf(c.w, c.h, c.weight) }));
   A.plates = L.plates.map((q) => ({ off: sprite(`plate:${q.w}:0`), on: sprite(`plate:${q.w}:1`), lit: false }));
   A.gates = L.gates.map((q) => ({ img: sprite(`gate:${q.h}:${t}`), open: 0, goal: 0 }));
@@ -73,12 +73,14 @@ export function setProps(level) {
   A.doors = [sprite(`door:${t}:0`), sprite(`door:${t}:1`)];
   A.springs = frames("spring", 2);
   A.springAt = L.springs.map(() => -1e9);
-  A.signs = L.signs.map((s) => [sprite(`sign:${s.kind}:${t}`), sprite(`sign:${s.kind}:${t}:1`)]);
+  A.signs = L.signs.map((s) => ["", ":1", ":2"].map((f) => sprite(`sign:${s.kind}:${t}${f}`)).filter((img, i) => !i || img.width > 1));
   A.traps = L.traps.map((q) => ({ hit: -1e9, img: q.kind === "rotten" ? sprite(`rotten:${q.w}:${t}`) : null }));
   A.button = frames("button", 2);
   A.hive = frames("hive", 2);
   A.bell = frames("bell", 2);
-  A.cats = [sprite("cat:0:0"), sprite("cat:0:1"), sprite("cat:1:0")];
+  A.cats = [sprite("cat:0:0"), sprite("cat:0:1"), sprite("cat:1:0"), sprite("cat:1:1"), sprite("cat:1:2")];
+  A.emotes = [sprite("emote:wake"), sprite("emote:angry")];
+  A.naps = L.naps.map((z, i) => ({ i, r: null, at: 0, x: 0, y: 0, dir: 1 }));
   A.belts = L.solids.filter((s) => s.belt).map((s) => ({ s, strips: strip(s) }));
   A.flips = L.solids.filter((s) => s.flip !== undefined).map((s) => ({ s, on: sprite(`flip:${s.flip}:${s.w}:${s.h}:1`), off: sprite(`flip:${s.flip}:${s.w}:${s.h}:0`) }));
   A.teams = L.solids.filter((s) => s.team !== undefined).map((s) => ({ s, on: sprite(`team:${s.team}:${s.w}:${s.h}:1`), off: sprite(`team:${s.team}:${s.w}:${s.h}:0`) }));
@@ -99,6 +101,8 @@ export function setProps(level) {
   A.gusts = L.winds.length ? frames("wind", 3) : null;
   A.rises = L.winds.length ? frames("up", 3) : null;
   A.blow = L.winds.map(() => ({ x: 0, was: true, snow: 0 }));
+  A.jets = L.frosts.map((z) => ({ imgs: frames(`frost:${z.w}`, 3), was: true, power: 0, puff: 0 }));
+  A.mist = L.frosts.length ? frames("mist", 4) : null;
   A.letters = L.words.map((s) => s.blocks.map((b) => frames(`letter:${b.ch}`, 4)));
   A.boards = L.words.map((s) => boardOf(s));
   A.bombs = { off: sprite("bomb:off"), lit: frames("bomb:lit", 4), hot: frames("bomb:hot", 4), stand: sprite("bomb:stand"), boom: frames("boom", 5), ring: L.bombs.length ? ring(BOMB.BLAST) : null };
@@ -131,7 +135,7 @@ function gates(dt) {
     a.open += (a.goal - a.open) * (1 - Math.exp(-dt / (a.goal ? 70 : 40)));
     if (Math.abs(a.goal - a.open) < 0.01) a.open = a.goal;
     const h = Math.round(s.h * (1 - a.open) * TILE);
-    if (h > 0) part(a.img, 0, a.img.height - h, a.img.width, h, s.x * TILE - 2, s.y * TILE);
+    if (h > 0) part(a.img, 0, a.img.height - h, a.img.width, h, s.x * TILE, s.y * TILE);
   }
 }
 
@@ -234,15 +238,18 @@ function walls() {
 }
 
 function signs(now) {
-  const f = Math.floor(now / 700) % 2;
+  const f = Math.floor(now / 800);
   for (let i = 0; i < L.signs.length; i++) {
     const s = L.signs[i];
     if (!hints && s.kind !== "dont") continue;
-    const pair = A.signs[i];
-    const img = f && pair[1].width > 1 ? pair[1] : pair[0];
+    const img = A.signs[i][f % A.signs[i].length];
     blit(img, s.x * TILE - Math.floor(img.width / 2), s.y * TILE - img.height);
   }
 }
+
+const SHOCK = 170;
+const STARE = 430;
+const LEAP = (POUNCE * 1000) / TICK - STARE;
 
 function killed(cause, x, y) {
   if (P.death) for (const r of P.death.victims) if (r.dead && r.dead.cause === cause && (x === undefined || Math.abs(x - r.dead.kx) + Math.abs(y - r.dead.ky) < 2)) return true;
@@ -260,8 +267,69 @@ function traps(now) {
     else if (s.kind === "bell") blit(A.bell[hot && Math.floor(now / 90) % 2 ? 1 : 0], (s.x + s.w / 2) * TILE - 10, (s.post ?? s.y + 3.4) * TILE - 30);
     else if (a.img) blit(a.img, s.x * TILE, s.y * TILE - 1);
   }
-  const awake = killed("cat");
-  for (const z of L.naps) blit(A.cats[awake ? 2 : blink], z.cat * TILE - 11, z.y * TILE - 14);
+  for (let i = 0; i < L.naps.length; i++) {
+    const z = L.naps[i];
+    if (!A.naps[i].r) blit(A.cats[blink], z.cat * TILE - 11, z.y * TILE - 14);
+  }
+}
+
+function rouse(r, now) {
+  let best = 0;
+  let far = Infinity;
+  for (let i = 0; i < L.naps.length; i++) {
+    const z = L.naps[i];
+    const d = Math.max(z.x - r.x, 0, r.x - z.x - z.w) + Math.max(z.y - 8 - r.y, 0, r.y - z.y - 0.5);
+    if (d >= far) continue;
+    far = d;
+    best = i;
+  }
+  const a = A.naps[best];
+  if (a.r) return;
+  const z = L.naps[best];
+  a.r = r;
+  a.at = now;
+  a.x = z.cat;
+  a.y = z.y;
+  a.dir = r.x > a.x ? 1 : -1;
+}
+
+function tail(a, r, now) {
+  const t = now - a.at;
+  const bold = t > SHOCK;
+  if (t < STARE || (!r.dead && r.f.in)) {
+    const img = A.cats[bold ? 3 : 2];
+    facing(img, a.x * TILE - 12 + (bold ? Math.floor(now / 45) % 2 : 0), a.y * TILE - img.height, a.dir > 0);
+    const since = bold ? t - SHOCK : t;
+    blit(A.emotes[bold ? 1 : 0], a.x * TILE - 7 - a.dir * 2, a.y * TILE - 33 + Math.max(0, Math.round((1 - since / 80) * 4)));
+    return;
+  }
+  if (!r.dead) {
+    const z = L.naps[a.i];
+    const k = Math.min(1, (t - STARE) / LEAP);
+    if (Math.abs(r.x - z.cat) > 0.5) a.dir = r.x > z.cat ? 1 : -1;
+    a.x = z.cat + (r.x - a.dir * 1.5 - z.cat) * k;
+    a.y = z.y + (r.y - z.y) * k - Math.sin(Math.PI * k) * 2.5;
+    facing(A.cats[4], a.x * TILE - 14, a.y * TILE - 13, a.dir > 0);
+    return;
+  }
+  const z = L.naps[a.i];
+  const down = Math.max(a.y, z.y);
+  const fall = Math.min(down, a.y + Math.max(0, now - r.dead.at - 90) * 0.014);
+  const img = A.cats[fall < down ? 4 : 3];
+  facing(img, a.x * TILE - 12, fall * TILE - img.height, a.dir > 0);
+}
+
+function cats(now) {
+  for (const r of P.dogs) if (r && r.f.wk && !A.naps.some((a) => a.r === r)) rouse(r, now);
+  for (const a of A.naps) {
+    if (a.r && (!a.r.f.wk || recOf(a.r.id) !== a.r)) a.r = null;
+    if (a.r) tail(a, a.r, now);
+  }
+}
+
+export function stirred() {
+  for (const a of A.naps) if (a.r) return a;
+  return null;
 }
 
 export function trapHit(cause, x, now) {
@@ -387,21 +455,29 @@ function lifts() {
   }
 }
 
+function pusher(d, r) {
+  for (let i = 0; i < 8 && d && !d.f.ps; i++) d = recOf(d.parent);
+  return d && d.f.ps && d.parent === r.id ? d : null;
+}
+
 function gang(r) {
   crew.length = 0;
   let right = 0;
   let left = 0;
   for (const d of P.dogs) {
-    if (!d || !d.f.ps || d.parent !== r.id) continue;
-    if (d.f.ps === 1) right++;
-    else left++;
+    if (!d) continue;
+    const by = d.dead || d.gone || d.f.in ? null : pusher(d, r);
+    d.helps = by ? by.f.ps : 0;
+    d.since = by ? by.f.lt : 0;
+    if (d.helps === 1) right++;
+    else if (d.helps === 2) left++;
   }
   const side = right >= left ? 1 : 2;
   for (const d of P.dogs) {
-    if (!d || d.f.ps !== side || d.parent !== r.id) continue;
+    if (!d || d.helps !== side) continue;
     let k = crew.length;
     crew.push(d);
-    for (; k > 0 && crew[k - 1].f.lt > d.f.lt; k--) crew[k] = crew[k - 1];
+    for (; k > 0 && crew[k - 1].since > d.since; k--) crew[k] = crew[k - 1];
     crew[k] = d;
   }
   r.side = right + left ? (side === 1 ? 1 : -1) : 0;
@@ -493,6 +569,44 @@ function vents(now) {
   for (let i = 0; i < L.winds.length; i++) {
     const z = L.winds[i];
     if (A.vents[i]) blit(A.vents[i][Math.floor(now / 130) % 3], z.x * TILE, (z.y + z.h) * TILE);
+  }
+}
+
+function jets(now) {
+  for (let i = 0; i < L.frosts.length; i++) {
+    const z = L.frosts[i];
+    const a = A.jets[i];
+    const on = frostAt(z, P.clock);
+    const soon = !on && frostAt(z, P.clock + FROST.WARN * TICK);
+    const shiver = soon ? (Math.floor(now / 40) % 2) * 2 - 1 : 0;
+    blit(a.imgs[on ? 2 : soon ? 1 : 0], z.x * TILE + shiver * 0.5, (z.y + z.h) * TILE - 8);
+    if (soon && now - a.puff > 70) {
+      a.puff = now;
+      fx.emit((z.x + z.w / 2) * TILE, (z.y + z.h) * TILE - 6, 2, fx.FROST);
+    }
+    if (soon && !a.was) sfx("gust", near(z.x + z.w / 2, z.y + z.h) * 0.7, 1.5);
+    a.was = soon;
+  }
+}
+
+function breath(dt, now) {
+  for (let i = 0; i < L.frosts.length; i++) {
+    const z = L.frosts[i];
+    const a = A.jets[i];
+    const goal = frostAt(z, P.clock) ? 1 : 0;
+    a.power += (goal - a.power) * (1 - Math.exp(-dt / (goal ? 45 : 60)));
+    if (a.power < 0.03 || !seen(z.x + z.w / 2, z.y + z.h / 2, z.h)) continue;
+    const top = z.h * TILE;
+    const n = Math.max(3, Math.round(z.h * 1.6));
+    const beat = 420 + z.h * 30;
+    for (let k = 0; k < n; k++) {
+      const t = (now / beat + k * 0.618) % 1;
+      const img = A.mist[Math.min(3, Math.floor(t * 4))];
+      const sway = Math.sin(k * 2.4 + now / 210) * 2.5;
+      g.globalAlpha = a.power * Math.min(1, t * 8, (1 - t) * 4) * 0.9;
+      blit(img, (z.x + z.w / 2) * TILE + sway - img.width / 2, (z.y + z.h) * TILE - 5 - t * Math.max(4, top - 8) * a.power - img.height / 2);
+    }
+    g.globalAlpha = 1;
   }
 }
 
@@ -694,6 +808,7 @@ export function toss(x, y, w, h, n) {
 }
 
 export function drawWinds(dt, now) {
+  breath(dt, now);
   for (let i = 0; i < L.winds.length; i++) {
     const z = L.winds[i];
     const a = A.blow[i];
@@ -725,7 +840,7 @@ export function drawWinds(dt, now) {
       if (up) blit(img, z.x * TILE + lane, z.y * TILE + h - run);
       else facing(img, z.x * TILE + (left ? along - run : run - len), z.y * TILE + lane, left);
     }
-    if (now1 > 0.4 && !up && L.chapter === 3) {
+    if (now1 > 0.4 && !up && L.theme === 3) {
       a.snow += (dt * z.w * z.h) / 9000;
       for (; a.snow > 1; a.snow--) fx.emit((z.x + Math.random() * z.w) * TILE, (z.y + Math.random() * z.h) * TILE, 1, left ? fx.DRIFT_L : fx.DRIFT_R);
     }
@@ -735,6 +850,7 @@ export function drawWinds(dt, now) {
 
 export function drawBack(dt, now) {
   vents(now);
+  jets(now);
   portals(now);
   lamps(now);
   signs(now);
@@ -762,4 +878,5 @@ export function drawFront(now) {
   saws(now);
   stomps(now);
   bombs(now);
+  cats(now);
 }

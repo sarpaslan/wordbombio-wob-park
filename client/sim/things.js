@@ -16,12 +16,15 @@ export function load(id, w) {
 
 const crew = { right: 0, left: 0 };
 
-function musters(me, w) {
+export function musters(me, w) {
   crew.right = 0;
   crew.left = 0;
   for (const d of w.all("dog")) {
-    if (d.parent !== me.id || !d.lt) continue;
-    if (d.ps === 1) crew.right++;
+    if (d.dd || d.in) continue;
+    let p = d;
+    for (let i = 0; i < 8 && p && !p.lt; i++) p = p.parent ? w.get(p.parent) : null;
+    if (!p || !p.lt || p.parent !== me.id) continue;
+    if (p.ps === 1) crew.right++;
     else crew.left++;
   }
   return crew;

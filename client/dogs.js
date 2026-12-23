@@ -13,6 +13,11 @@ const SOUL_MS = 560;
 const FLAT_MS = 100;
 const FLAT = 2;
 const PAWS = 4;
+const CHIP_MS = 150;
+const GRIP = 7;
+const LEAP = 0.6;
+const COLD_MS = 1200;
+const EASE_MS = 90;
 const TOUCH = 0.1;
 const sheets = [];
 const souls = [];
@@ -26,7 +31,7 @@ export function setDogs(level) {
     sheets[i] = sprite(`dog:${i}`);
     souls[i] = sprite(`soul:${i}`);
   }
-  art = { shadow: sprite("shadow"), key: sprite("key"), leash: frames("leash", 3), clip: sprite("leash:clip"), lantern: frames("lantern", 2), lamp: sprite("lamp:0"), door: sprite(`door:${L.chapter}:0`) };
+  art = { shadow: sprite("shadow"), key: sprite("key"), cubes: frames("cube", 5), chunks: frames("cubebit", 4), lantern: frames("lantern", 2), lamp: sprite("lamp:0"), door: sprite(`door:${L.theme}:0`) };
 }
 
 function frameOf(r, now) {
@@ -86,6 +91,7 @@ function live(now) {
   order.length = 0;
   for (const r of P.dogs) if (r && !r.f.in && !r.mine && !r.gone && !(r.dead && r.dead.hitAt)) order.push(r);
   if (P.mine && !P.mine.f.in && !P.mine.gone && !P.mine.dead) order.push(P.mine);
+  for (const r of order) cling(r, now);
   for (let i = 1; i < order.length; i++) {
     const r = order[i];
     let k = i;
@@ -105,19 +111,21 @@ function live(now) {
     r.lift = 0;
     if (!r.air) blit(art.shadow, (r.x + r.dx) * TILE - 7, (r.y + r.dy) * TILE - 1);
   }
-  if (L.leash) leashes(now);
   for (const r of order) {
-    r.frame = (r.f.l ? NF : 0) + frameOf(r, now);
+    icing(r, now);
+    wetting(r);
+    const cube = r.f.fz > 0;
+    r.frame = (r.f.l ? NF : 0) + (cube ? r.pose || 0 : frameOf(r, now));
     if (r.f.nw && Math.floor(now / 110) % 2) g.globalAlpha = 0.45;
-    const left = (r.x + r.dx - DOG_W / 2) * TILE - 3;
+    const left = (r.x + r.dx - DOG_W / 2) * TILE - 3 + (cube && now - r.chipAt < CHIP_MS ? (Math.floor(now / 35) % 2) * 2 - 1 : 0);
     const top = (r.y + r.dy) * TILE - CELL_H + 1;
     if (flat(r, now)) {
       part(sheets[r.f.c % 8], r.frame * CELL_W, CELL_H - PAWS, CELL_W, PAWS, left, top + CELL_H - PAWS);
       part(sheets[r.f.c % 8], r.frame * CELL_W, 0, CELL_W, CELL_H - PAWS, left, top + FLAT);
     } else part(sheets[r.f.c % 8], r.frame * CELL_W, 0, CELL_W, CELL_H, left, top);
     g.globalAlpha = 1;
+    if (cube) blit(art.cubes[Math.max(0, 5 - r.f.fz)], left, top - 2);
     if (r.f.ps && P.still < 0) strain(r, now);
-    if (L.leash) blit(art.clip, r.x * TILE - 3.5, (r.y + r.dy) * TILE - 6);
   }
 }
 
@@ -128,44 +136,71 @@ function strain(r, now) {
   fx.emit(r.x * TILE - (r.f.l ? -4 : 4), (r.y - 1.4) * TILE, 2, fx.SWEAT);
 }
 
-function leashes(now) {
-  let count = 0;
-  for (const r of P.dogs) if (r && !r.f.in && !r.f.dd && !r.gone) count++;
-  if (count < 2) return;
-  let from = null;
-  for (let k = 0; k < count; k++) {
-    let to = null;
-    for (const r of P.dogs) {
-      if (!r || r.f.in || r.f.dd || r.gone || (from && r.f.s <= from.f.s)) continue;
-      if (!to || r.f.s < to.f.s) to = r;
+function cling(r, now) {
+  const by = r.parent === null ? null : recOf(r.parent);
+  const dog = !!by && by.kind === "dog";
+  const icy = dog && by.f.fz > 0;
+  if (icy || (dog && r.f.ps > 0)) r.coldAt = now;
+  if (r.mine) return;
+  const x = r.x;
+  const y = r.y;
+  if (r.bornRun === r.run && now - r.coldAt < COLD_MS) {
+    const keep = Math.exp((r.clungAt - now) / EASE_MS);
+    r.sx *= keep;
+    r.sy *= keep;
+    const held = r.f.ps > 0 && (!by || (dog && (!icy || by.air)));
+    const dx = r.lx - x;
+    const dy = r.ly - y;
+    const far = dx * dx + dy * dy;
+    if ((held || far > LEAP * LEAP) && far < GRIP * GRIP) {
+      r.sx = held ? r.hx - x : r.sx + dx;
+      r.sy = held ? r.hy - y : r.sy + dy;
     }
-    if (!to) return;
-    if (from) rope(from, to, now);
-    from = to;
+  } else r.sx = r.sy = 0;
+  r.bornRun = r.run;
+  r.clungAt = now;
+  r.lx = x;
+  r.ly = y;
+  r.x = x + r.sx;
+  r.y = y + r.sy;
+  r.hx = r.x;
+  r.hy = r.y;
+}
+
+function chunks(r, n) {
+  for (let i = 0; i < n; i++) fx.toss(art.chunks[i % art.chunks.length], (r.x + Math.random() - 0.5) * TILE, (r.y - 0.4 - Math.random()) * TILE, (Math.random() - 0.5) * 110, -50 - Math.random() * 60);
+}
+
+function icing(r, now) {
+  const left = r.f.fz || 0;
+  const was = r.ice;
+  r.ice = left;
+  if (was === left || was === undefined) return;
+  const x = r.x * TILE;
+  const y = (r.y - 0.75) * TILE;
+  const loud = r.mine ? 1 : near(r.x, r.y);
+  if (left > was) {
+    r.pose = r.frame % NF;
+    r.chipAt = -1e9;
+    fx.emit(x, y, 14, fx.FROST);
+    sfx("freeze", loud);
+  } else if (left) {
+    r.chipAt = now;
+    chunks(r, 1);
+    fx.emit(x, y, 5, fx.SHARD);
+    sfx("chip", loud, 1 + (5 - left) * 0.06);
+  } else if (r.f.rs === r.run && !P.end) {
+    chunks(r, 6);
+    fx.emit(x, y, 18, fx.SHARD);
+    sfx("thaw", loud);
   }
 }
 
-function rope(a, b, now) {
-  const ax = a.x * TILE;
-  const ay = (a.y - 0.35) * TILE;
-  const bx = b.x * TILE;
-  const by = (b.y - 0.35) * TILE;
-  const len = L.leash * TILE;
-  const d = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2);
-  const taut = d > len * 0.94;
-  const sag = taut ? 0 : Math.sqrt(Math.max(0, len * len - d * d)) * 0.45;
-  const most = Math.max(a.y, b.y) * TILE - 2;
-  const n = Math.max(2, Math.round(Math.max(d, len * 0.8) / 3.6));
-  const buzz = taut ? (Math.floor(now / 40) % 2) * 0.6 : 0;
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    const x = ax + (bx - ax) * t;
-    const y = ay + (by - ay) * t + sag * 4 * t * (1 - t);
-    const img = art.leash[taut ? 2 : i % 2];
-    blit(img, x - 2, Math.min(y, Math.max(most, ay + (by - ay) * t)) - 2 + (i % 2 ? buzz : -buzz));
-  }
-  if (taut && !a.taut && !P.death) sfx("leash", near(a.x, a.y) * 0.7);
-  a.taut = taut;
+function wetting(r) {
+  let wet = false;
+  if (r.f.fz) for (const s of L.water) if (r.x > s.x && r.x < s.x + s.w && r.y > s.y + 0.1) wet = true;
+  if (wet && !r.wet) fx.emit(r.x * TILE, r.y * TILE - 8, 12, fx.SPLASH);
+  r.wet = wet;
 }
 
 export function drawLost(now) {

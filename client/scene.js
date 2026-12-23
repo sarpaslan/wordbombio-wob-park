@@ -1,21 +1,21 @@
-import { TILE, canvas, levelImage, sprite, theme as themeOf } from "./art.js";
+import { CUT, TILE, canvas, levelImage, sprite, theme as themeOf } from "./art.js";
 import { V, g } from "./view.js";
 
 let L = null;
 const DEEP = 16;
+const NONE = { img: null, failed: true };
+const PLAIN = 5;
+const sets = new Map();
+const backs = [];
 let theme = 0;
 let T = null;
+let set = null;
 let layer = null;
-let sky = null;
-let skyKey = "";
-let far = null;
-let mid = null;
-let farFill = "#000000";
-let midFill = "#000000";
-let clouds = [];
 let waters = [];
+const tone = { water: "#000000" };
 
 export const motes = { colors: ["#ffffff"], glow: "#ffffff" };
+export const rush = { x: 0, beat: 0 };
 
 function hash(i) {
   let x = Math.imul((i | 0) + 977, 0x45d9f3b);
@@ -28,26 +28,71 @@ function footing(img) {
   return `rgb(${p[0]},${p[1]},${p[2]})`;
 }
 
-export function setScene(level) {
-  L = level;
-  layer = levelImage(L.index, L.players);
-  if (T && theme === L.chapter) return;
-  theme = L.chapter;
-  T = themeOf(theme);
+function build(i) {
+  const key = themeOf(i) ? i : PLAIN;
+  let s = sets.get(key);
+  if (s) return s;
+  const far = sprite(`far:${key}`);
+  const mid = sprite(`mid:${key}`);
+  s = { theme: key, T: themeOf(key), far, mid, farFill: footing(far), midFill: footing(mid), crest: skyline(far), clouds: [0, 1, 2, 3].map((k) => sprite(`cloud:${key}:${k}`)), sky: null, skyKey: "" };
+  sets.set(key, s);
+  return s;
+}
+
+function wear(s) {
+  if (set === s) return;
+  set = s;
+  T = s.T;
+  theme = s.theme;
   motes.colors = T.mote;
   motes.glow = T.glow;
-  far = sprite(`far:${theme}`);
-  mid = sprite(`mid:${theme}`);
-  farFill = footing(far);
-  midFill = footing(mid);
-  clouds = [0, 1, 2, 3].map((i) => sprite(`cloud:${theme}:${i}`));
+}
+
+export function setScene(level) {
+  L = level;
+  layer = levelImage(L.index, L.players) || NONE;
+  rush.x = 0;
+  rush.beat = 0;
+  backs.length = 0;
+  for (const b of L.backs || []) {
+    const s = build(b.theme);
+    ensureSky(s);
+    backs.push({ x: b.x, set: s });
+  }
+  const s = build(L.theme);
+  backs.unshift({ x: -Infinity, set: s });
+  for (const key of sets.keys()) if (!backs.some((b) => b.set.theme === key)) sets.delete(key);
+  wear(s);
+  tone.water = T.water[0];
   waters = [0, 1, 2, 3].map((i) => sprite(`water:${theme}:${i}`));
-  skyKey = "";
+}
+
+function turn() {
+  const x = (V.camX + V.w / 2) / TILE;
+  let s = backs[0].set;
+  for (const b of backs) if (x >= b.x) s = b.set;
+  wear(s);
 }
 
 export const loaded = () => !!layer && (!!layer.img || layer.failed);
 
-function skyArt(w, h) {
+function skyline(img) {
+  const w = img.width;
+  const c = canvas(w, img.height);
+  const q = c.getContext("2d", { willReadFrequently: true });
+  q.drawImage(img, 0, 0);
+  const px = q.getImageData(0, 0, w, img.height).data;
+  const tops = [];
+  for (let x = 0; x < w; x += 4) {
+    let y = 0;
+    while (y < img.height && px[(y * w + x) * 4 + 3] < 128) y++;
+    tops.push(y);
+  }
+  return tops.sort((a, b) => a - b)[tops.length >> 1];
+}
+
+function skyArt(s, w, h) {
+  const { T, theme, far, crest } = s;
   const c = canvas(w, h);
   const q = c.getContext("2d");
   const bands = T.sky;
@@ -81,7 +126,7 @@ function skyArt(w, h) {
     q.drawImage(sprite("planet:1"), Math.round(w * 0.47), Math.round(h * 0.07));
   }
   const sx = Math.round(w * 0.78);
-  const sy = Math.round(Math.min(h * 0.28, 60) + h * T.sunDrop);
+  const sy = Math.round(Math.max(6, Math.min(Math.min(h * 0.28, 60) + h * T.sunDrop, h * 0.78 - far.height + crest - 10)));
   const R = Math.floor(sprite(`sun:${theme}:2`).width / 2);
   q.globalAlpha = 0.22;
   q.drawImage(sprite(`sun:${theme}:0`), sx - R, sy - R);
@@ -92,11 +137,11 @@ function skyArt(w, h) {
   return c;
 }
 
-function ensureSky() {
-  const key = `${theme}|${V.S0}|${V.cw}|${V.ch}`;
-  if (key === skyKey) return;
-  skyKey = key;
-  sky = skyArt(Math.ceil(V.cw / V.S0) + 1, Math.ceil(V.ch / V.S0) + 1);
+function ensureSky(s) {
+  const key = `${V.S0}|${V.cw}|${V.ch}`;
+  if (key === s.skyKey) return;
+  s.skyKey = key;
+  s.sky = skyArt(s, Math.ceil(V.cw / V.S0) + 1, Math.ceil(V.ch / V.S0) + 1);
 }
 
 function strip(img, offset, y, color) {
@@ -116,9 +161,11 @@ function strip(img, offset, y, color) {
 }
 
 export function drawBackdrop(now) {
-  if (V.S0 * sky?.width < V.cw || skyKey === "" || !sky) skyKey = "";
-  ensureSky();
+  turn();
+  ensureSky(set);
+  const { sky, clouds, far, mid, farFill, midFill } = set;
   const S = V.S;
+  const thump = rush.beat;
   g.drawImage(sky, 0, 0, sky.width * V.S0, sky.height * V.S0);
   const ground = L.spawn.y * TILE;
   const base = ground - Math.min(L.h * TILE - V.h, Math.max(0, ground - V.h * 0.6));
@@ -126,12 +173,21 @@ export function drawBackdrop(now) {
   for (let i = 0; i < clouds.length; i++) {
     const c = clouds[i];
     const span = V.w + c.width * 2;
-    const x = ((((i * 97 + now * 0.004 * (1 + i * 0.3) - V.camX * 0.05) % span) + span) % span) - c.width;
+    const x = ((((i * 97 + now * 0.004 * (1 + i * 0.3) - V.camX * 0.05 - rush.x * 0.03) % span) + span) % span) - c.width;
     const y = 6 + ((i * 23) % 40) + lift * 0.1;
     g.drawImage(c, Math.round(x * S), Math.round(y * S), c.width * S, c.height * S);
   }
-  strip(far, V.camX * 0.15, Math.round(V.h * 0.78 - far.height + lift * 0.25), farFill);
-  strip(mid, V.camX * 0.35, Math.round(V.h * 0.9 - mid.height + lift * 0.45), midFill);
+  strip(far, V.camX * 0.15 + rush.x * 0.12, V.h * 0.78 - far.height + lift * 0.25, farFill);
+  strip(mid, V.camX * 0.35 + rush.x, V.h * 0.9 - mid.height + lift * 0.45 - thump, midFill);
+}
+
+function slab(img, sx, sy, sw, sh, y, h) {
+  const S = V.S;
+  for (let i = Math.floor(sx / CUT); i < img.cuts.length && i * CUT < sx + sw; i++) {
+    const from = Math.max(sx, i * CUT);
+    const w = Math.min(sx + sw, (i + 1) * CUT) - from;
+    g.drawImage(img.cuts[i], from - i * CUT, sy, w, sh, Math.round(from * S) - V.px, y, Math.round((from + w) * S) - Math.round(from * S), h);
+  }
 }
 
 export function drawLayer() {
@@ -147,10 +203,11 @@ export function drawLayer() {
   const sy = Math.max(0, Math.floor(V.camY));
   const sw = Math.min(img.width - sx, Math.ceil(V.w) + 2);
   const sh = Math.min(img.height - sy, Math.ceil(V.h) + 2);
-  if (sw > 0 && sh > 0) g.drawImage(img, sx, sy, sw, sh, Math.round(sx * S) - V.px, Math.round(sy * S) - V.py, sw * S, sh * S);
+  if (sw > 0 && sh > 0) slab(img, sx, sy, sw, sh, Math.round(sy * S) - V.py, sh * S);
   if (sw <= 0) return;
-  const deep = Math.min(DEEP, img.height);
-  for (let y = img.height; y < V.camY + V.h; y += deep) g.drawImage(img, sx, img.height - deep, sw, deep, Math.round(sx * S) - V.px, Math.round(y * S) - V.py, sw * S, Math.ceil(deep * S));
+  const deep = L.rail ? 1 : Math.min(DEEP, img.height);
+  const step = L.rail ? Math.ceil(V.h) : deep;
+  for (let y = img.height; y < V.camY + V.h; y += step) slab(img, sx, img.height - deep, sw, deep, Math.round(y * S) - V.py, Math.ceil(step * S));
 }
 
 function surface(x0, x1, y, bottom, now) {
@@ -163,7 +220,7 @@ function surface(x0, x1, y, bottom, now) {
   const left = Math.round(from * S) - V.px;
   const end = Math.min(V.ch, Math.round(bottom * S) - V.py);
   g.globalAlpha = 0.86;
-  g.fillStyle = T.water[0];
+  g.fillStyle = tone.water;
   if (end > top) g.fillRect(left, top, Math.round(to * S) - V.px - left, end - top);
   g.globalAlpha = 1;
   const strip = waters[Math.floor(now / 220) % 4];

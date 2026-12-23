@@ -1,7 +1,9 @@
-import { BOMB, CAUSES, DOG_H, DOG_W, ECHO, LIGHT, MOTH, PHYS, SHY } from "../levels/kit.js";
+import { BOMB, CAUSES, DOG_H, DOG_W, ECHO, FROST, LIGHT, MOTH, PHYS, POUNCE, PUSH, SHY } from "../levels/kit.js";
 import { abs, at, box, boxes, carries, count, CRATE, DOG, gather, GATE, HALF, hit, LETTER, lettersDone, LIFT, PATIENCE, SLIVER, SOLID, soften } from "./boxes.js";
-import { chaseAt, clockOf, frozen, gustAt, napAt, pathAt, sees, stompAt } from "./motion.js";
+import { chaseAt, clockOf, frostAt, frozen, gustAt, napAt, pathAt, sees, stompAt } from "./motion.js";
 import { levelOf } from "./level.js";
+import { stepRunner } from "./runner.js";
+import { musters } from "./things.js";
 
 const { TICK, SPEED, ACCEL, AIR_ACCEL, FRICTION, ICE_ACCEL, ICE_FRICTION, GRAVITY, FALL_GRAVITY, JUMP_SPEED, SPRING_SPEED, MAX_FALL, COYOTE, EPS } = PHYS;
 const DT = 1 / TICK;
@@ -19,10 +21,6 @@ const CALMER = 30;
 const WEARY = 6;
 const CATCH = 0.6;
 const EDGE = 0.4;
-const REEL = 16;
-const HAUL = 7;
-const DRAG = 0.25;
-const STRETCH = 1.2;
 const LIFT_CATCH = 0.3;
 const STEP_UP = 0.4;
 const SUNK = 1.2;
@@ -30,7 +28,8 @@ const UPDRAFT = 150;
 const BOUNCE = 9;
 const GRACE = 18;
 const CALM = 45;
-const HOLD = 45;
+const HOLD = 33;
+const EARLY = 10;
 const READY = 45;
 const SAFE = 180;
 const EASE = 30;
@@ -38,6 +37,10 @@ const LAST = 10;
 const LOST = 255;
 const LOSES = ["water", "spikes", "fall", "gate", "ball"];
 const STAY = 0.25;
+const KICK = 1.5;
+const BOWL = 4;
+const NUDGE = 0.8;
+const RAM = 14;
 
 export const ANIM = { idle: 0, walk: 1, jump: 2, fall: 3, push: 4 };
 export const GHOST_SIZE = [1.2, 1.4, 0.9, 1.1, 6];
@@ -87,6 +90,11 @@ function reset(me, w, L, run) {
   me.fg = 0;
   me.in = 0;
   me.dd = 0;
+  me.wk = 0;
+  me.fz = 0;
+  me.th = 0;
+  me.hv = 0;
+  me.cv = 0;
   me.pc = 0;
   me.l = 0;
   me.a = ANIM.idle;
@@ -94,8 +102,15 @@ function reset(me, w, L, run) {
   w.cue("back");
 }
 
+function rouse(me, w, L, x, y) {
+  if (me.wk || !napAt(L, x, y)) return;
+  me.wk = w.tick + POUNCE;
+  w.cue("hiss");
+}
+
 function die(me, w, x, y, cause, kx = x, ky = y) {
   if (me.nw) {
+    me.wk = 0;
     if (LOSES.includes(cause)) {
       me.nw = LOST;
       me.vx = 0;
@@ -117,6 +132,7 @@ function die(me, w, x, y, cause, kx = x, ky = y) {
   me.gr = 0;
   me.co = 0;
   me.bu = 0;
+  me.fz = 0;
   me.dd = 1 + CAUSES.indexOf(cause);
   me.dt = w.tick;
   me.kx = kx;
@@ -225,11 +241,12 @@ function clear(me, w, x, y) {
     const left = pos.x + HALF - b.x;
     const right = b.x + b.w - (pos.x - HALF);
     const side = Math.min(left, right);
+    const most = (icy(b) && me.fz && me.id < b.e.id ? YIELD : SQUEEZE) * DT;
     const into = b.type === SOLID && down < DOG_H / 2 ? inward(me, w, b) : 0;
     if (into) pos.x += into * Math.min(into < 0 ? left : right, SQUEEZE * DT);
     else if (up <= (b.type === SOLID ? SUNK : STEP_UP) && up <= side && me.vy >= 0) pos.y -= up;
     else if (down <= STEP_UP && down <= side && b.type !== CRATE) pos.y += down;
-    else pos.x += (left < right ? -1 : 1) * Math.min(side, SQUEEZE * DT);
+    else pos.x += (icy(b) && Math.abs(left - right) < NEAR ? me.id < b.e.id : left < right) ? -Math.min(left, most) : Math.min(right, most);
     moved = true;
   }
   if (moved) soften(pos.x, pos.y);
@@ -238,6 +255,7 @@ function clear(me, w, x, y) {
 
 function ready(me, w, D) {
   if (typeof D.run !== "number" || me.rs !== D.run || w.tick >= D.at + READY) return true;
+  if (w.tick < D.at) return false;
   for (const d of w.all("dog")) if (d.id !== me.id && d.rs !== D.run) return false;
   return true;
 }
@@ -284,44 +302,85 @@ function apart(me, x, y, grounded, move) {
   return 0;
 }
 
-function leash(me, L, grounded, move, x, y) {
-  air.lx = 0;
-  air.ly = 0;
-  if (!L.leash) return;
-  let lo = null;
-  let hi = null;
+const icy = (b) => b.type === CRATE && b.e.kind === "dog";
+
+function chilled(L, clock, x, y) {
+  const mid = y - DOG_H / 2;
+  for (const z of L.frosts) if (x > z.x && x < z.x + z.w && mid > z.y && mid < z.y + z.h && frostAt(z, clock)) return true;
+  return false;
+}
+
+function freeze(me, w, x, y) {
+  if (me.lt) release(me, x, y);
+  me.fz = FROST.TAPS;
+  me.hv = 0;
+  me.bu = 0;
+  me.co = 0;
+  me.bo = 0;
+  me.cv = 0;
+  me.bk = 0;
+  w.cue("freeze");
+}
+
+function crack(me, w) {
+  me.fz--;
+  if (me.fz) {
+    w.cue("chip");
+    return false;
+  }
+  me.th = FROST.WARM;
+  me.hv = 0;
+  me.vy = -JUMP_SPEED;
+  me.bo = 1;
+  me.cv = 1;
+  w.cue("thaw");
+  return true;
+}
+
+function sledUnder(id, w) {
+  let e = id === null || id === undefined ? null : w.get(id);
+  for (let i = 0; i < SLOT && e && e.kind === "dog"; i++) {
+    if (e.fz) return e.mv;
+    e = e.parent === null || e.parent === undefined ? null : w.get(e.parent);
+  }
+  return 0;
+}
+
+function struck(me, x, y) {
   for (let i = 0; i < count.boxes; i++) {
     const b = boxes[i];
-    if (b.type !== DOG || b.e.dd) continue;
-    if (b.e.s < me.s && (!lo || b.e.s > lo.e.s)) lo = b;
-    if (b.e.s > me.s && (!hi || b.e.s < hi.e.s)) hi = b;
+    if (!icy(b) || Math.abs(b.y + b.h - y) > 0.3) continue;
+    const v = b.e.mv;
+    const dir = v > 0 ? 1 : -1;
+    const gap = (x - b.x - HALF) * dir - DOG_W;
+    if (gap > -SLIVER && gap < Math.abs(v) * DT * 4 + REACH && Math.abs(v) - me.vx * dir > KICK) return v;
   }
-  for (const b of [lo, hi]) {
-    if (!b) continue;
-    const ox = b.x + HALF - x;
-    const oy = b.y + DOG_H - y;
-    const dist = Math.sqrt(ox * ox + oy * oy);
-    const pulling = grounded && move !== 0 && move * ox < 0;
-    const over = dist - L.leash - (pulling ? STRETCH : 0);
-    if (over <= 0) continue;
-    const ux = ox / dist;
-    const uy = oy / dist;
-    if (!grounded && oy < -0.05) {
-      const h = Math.min(over, HAUL * DT);
-      air.lx += ux * h;
-      air.ly -= h;
-      if (me.vy > 0) me.vy = 0;
-      if (me.vx * ux < 0) me.vx *= 1 - ux * ux;
-      continue;
-    }
-    const k = Math.min(over, REEL * DT) * (grounded || oy < 0 ? 1 : DRAG);
-    air.lx += ux * k;
-    if (!grounded || Math.abs(oy) > Math.abs(ox)) air.ly += uy * k;
-    const away = -(me.vx * ux + me.vy * uy);
-    if (away > 0) {
-      me.vx += ux * away;
-      if (!grounded) me.vy += uy * away;
-    }
+  return 0;
+}
+
+function depth(me, L, clock, x, y) {
+  if (!me.fz) return -1;
+  for (const s of L.water) if (x > s.x && x < s.x + s.w && y > s.y) return y - s.y;
+  if (!L.chase || L.chase.kind !== "tide") return -1;
+  chaseAt(L.chase, clock, p2);
+  return y > p2.y ? y - p2.y : -1;
+}
+
+function glide(me, w, x, y, grounded, deep) {
+  const { right, left } = musters(me, w);
+  const net = right - left;
+  me.hv = net ? Math.min(PUSH.HEAVE, me.hv + 1) : 0;
+  const dir = net > 0 ? 1 : -1;
+  const goal = net && me.hv === PUSH.HEAVE ? PUSH.SPEED + PUSH.BONUS * (Math.abs(net) - 1) : 0;
+  const kick = struck(me, x, y);
+  if (kick) me.vx = kick;
+  if (goal && me.vx * dir < goal) me.vx = dir * Math.min(goal, me.vx * dir + PUSH.ACCEL * DT);
+  else if (deep >= 0) {
+    if (Math.abs(me.vx) > NUDGE) me.vx -= Math.sign(me.vx) * FROST.WATER * DT;
+  } else if (grounded) {
+    const e = me.parent === null || me.parent === undefined ? null : w.get(me.parent);
+    const rub = (e && e.kind === "dog" ? FROST.HEAD : floor.ice ? FROST.ICE : FROST.SNOW) * DT;
+    me.vx = Math.abs(me.vx) <= rub ? 0 : me.vx - Math.sign(me.vx) * rub;
   }
 }
 
@@ -379,11 +438,13 @@ function latch(me, w, x, y, dir) {
   let c = null;
   if (wall.type === CRATE) c = wall.e;
   else if (wall.type === DOG && wall.e.lt && wall.e.ps === (dir > 0 ? 1 : 2)) c = w.get(wall.e.parent);
-  if (!c || c.kind !== "crate" || c.st === 3 || Math.abs(c.y - y) > 0.1) return false;
+  if (!c || (c.kind === "dog" ? !c.fz || c.a === ANIM.fall : c.kind !== "crate" || c.st === 3)) return false;
+  abs(c, w);
+  if (Math.abs(at.y - y) > 0.1) return false;
   me.parent = c.id;
   me.lt = w.tick;
   me.ps = dir > 0 ? 1 : 2;
-  me.x = x - c.x;
+  me.x = x - at.x;
   me.y = 0;
   me.vx = 0;
   me.vy = 0;
@@ -405,20 +466,30 @@ function join(me, w, x, y, dir) {
   return false;
 }
 
+function squeezed() {
+  for (let i = 0; i < count.boxes; i++) if (boxes[i].soft && icy(boxes[i])) return true;
+  return false;
+}
+
 function haul(me, w, L, move, jump, x, y) {
   const c = w.get(me.parent);
+  const cube = c && c.kind === "dog" && c.fz ? c : null;
   const spec = c && c.kind === "crate" ? L.crates[c.i] : null;
   const dir = me.ps === 2 ? -1 : 1;
-  if (!spec || c.st === 3 || move !== dir || (jump && !me.jh) || !underfoot(x, y)) {
+  if (c && c.kind === "dog" && (!cube || cube.a === ANIM.fall)) {
+    release(me, me.wx, me.wy);
+    return false;
+  }
+  if ((!spec && !cube) || c.st === 3 || squeezed() || move !== dir || (jump && !me.jh) || !underfoot(x, y)) {
     release(me, x, y);
     return false;
   }
   const rank = place(me, me.ps, w);
-  const goal = dir > 0 ? -(rank + 0.5) * DOG_W : spec.w + (rank + 0.5) * DOG_W;
+  const goal = cube ? -dir * (rank + 1) * DOG_W : dir > 0 ? -(rank + 0.5) * DOG_W : spec.w + (rank + 0.5) * DOG_W;
   let dx = Math.max(-SLOT * DT, Math.min(SLOT * DT, goal - me.x));
   for (let i = 0; i < count.boxes; i++) {
     const b = boxes[i];
-    if (b.type !== SOLID && b.type !== GATE) continue;
+    if (b.type !== SOLID && b.type !== GATE && (!icy(b) || b.e === cube)) continue;
     if (b.y >= y - EPS || b.y + b.h <= y - DOG_H + EPS) continue;
     if (dx < 0 && b.x + b.w <= x - HALF + EPS) dx = Math.max(dx, b.x + b.w - (x - HALF));
     if (dx > 0 && b.x >= x + HALF - EPS) dx = Math.min(dx, b.x - (x + HALF));
@@ -486,11 +557,13 @@ function hold(me, w) {
 function dangers(me, w, L, clock, x, y) {
   if (me.rs === w.data.run && frozen(w.data, w.tick)) return false;
   rect(hurt, x - HALF + 0.25, y - DOG_H + 0.4, DOG_W - 0.5, DOG_H - 0.45);
+  if (me.wk && w.tick >= me.wk) return die(me, w, x, y, "cat");
   const cx = x;
   const cy = y - DOG_H / 2;
   if (y > L.h + 2) return die(me, w, x, y, "fall");
-  for (const s of L.spikes) if (hit(hurt, s)) return die(me, w, x, y, "spikes");
-  for (const s of L.water) if (x > s.x && x < s.x + s.w && y > s.y + 0.6) return die(me, w, x, y, "water");
+  const safe = me.fz || me.th > FROST.WARM - FROST.MERCY;
+  if (!safe) for (const s of L.spikes) if (hit(hurt, s)) return die(me, w, x, y, "spikes");
+  if (!safe) for (const s of L.water) if (x > s.x && x < s.x + s.w && y > s.y + 0.6) return die(me, w, x, y, "water");
   for (const t of L.traps) if (hit(hurt, t)) return die(me, w, x, y, t.kind);
   for (const s of L.stomps) {
     const top = s.y + stompAt(s, clock);
@@ -505,7 +578,7 @@ function dangers(me, w, L, clock, x, y) {
   if (L.chase) {
     chaseAt(L.chase, clock, p2);
     if (L.chase.kind === "tide") {
-      if (y > p2.y + 0.6) return die(me, w, x, y, "water", x, p2.y);
+      if (!safe && y > p2.y + 0.6) return die(me, w, x, y, "water", x, p2.y);
     } else {
       const dx = p2.x - cx;
       const dy = p2.y - cy;
@@ -627,6 +700,9 @@ function enter(me, w, L, move) {
   me.x = L.door.x + L.door.w / 2;
   me.y = L.door.y + L.door.h;
   me.a = ANIM.idle;
+  me.wk = 0;
+  me.fz = 0;
+  me.th = 0;
   w.cue("enter");
 }
 
@@ -677,6 +753,7 @@ function warp(me, w, L, x, y) {
 export function stepDog(me, input, w) {
   const L = levelOf(w.data);
   if (!L) return;
+  if (L.song) return stepRunner(me, input, w, L);
   if (me.pp && (me.parent === null || me.parent + 1 !== me.pp)) {
     me.parent = null;
     me.x = me.wx;
@@ -686,7 +763,7 @@ export function stepDog(me, input, w) {
   const x = me.x;
   pinned = false;
   act(me, input, w, L);
-  me.mv = pinned ? Math.sign(me.x - x) * BACK : me.gr && !me.lt && me.parent === from ? (me.x - x) * TICK : 0;
+  me.mv = pinned ? Math.sign(me.x - x) * BACK : me.gr && !me.lt && me.parent === from ? (me.fz ? me.vx : (me.x - x) * TICK) : 0;
   me.pp = me.parent === null || me.parent === undefined ? 0 : me.parent + 1;
   if (!me.pp) return;
   abs(me, w);
@@ -696,7 +773,7 @@ export function stepDog(me, input, w) {
 
 function act(me, input, w, L) {
   const D = w.data;
-  if (typeof D.run === "number" && me.rs !== D.run && w.tick >= D.at) {
+  if (typeof D.run === "number" && me.rs !== D.run && w.tick >= D.at - EARLY) {
     reset(me, w, L, D.run);
     return;
   }
@@ -706,7 +783,7 @@ function act(me, input, w, L) {
     return;
   }
   const go = ready(me, w, D);
-  const move = go && typeof input.move === "number" ? (input.move > 0.3 ? 1 : input.move < -0.3 ? -1 : 0) : 0;
+  let move = go && typeof input.move === "number" ? (input.move > 0.3 ? 1 : input.move < -0.3 ? -1 : 0) : 0;
   if (me.in) {
     inside(me, w, L, move);
     return;
@@ -730,12 +807,20 @@ function act(me, input, w, L) {
       if (die(me, w, x, y, "gate")) return;
     }
   }
-  if (me.lt && haul(me, w, L, move, jump, x, y)) {
-    me.jh = jump ? 1 : 0;
-    if (dangers(me, w, L, clock, pos.x, pos.y)) return;
-    if (bombs(me, w, L, pos.x, pos.y)) return;
-    if (claims(me, w, L, pos.x, pos.y)) enter(me, w, L, move);
-    return;
+  if (me.th) me.th--;
+  else if (!me.fz && !me.nw && chilled(L, clock, x, y)) freeze(me, w, x, y);
+  if (me.fz) move = 0;
+  if (me.lt) {
+    if (haul(me, w, L, move, jump, x, y)) {
+      me.jh = jump ? 1 : 0;
+      if (dangers(me, w, L, clock, pos.x, pos.y)) return;
+      if (bombs(me, w, L, pos.x, pos.y)) return;
+      if (claims(me, w, L, pos.x, pos.y)) enter(me, w, L, move);
+      return;
+    }
+    x = me.x;
+    y = me.y;
+    soften(x, y);
   }
   if (clear(me, w, x, y)) {
     x = Math.max(HALF, Math.min(L.w - HALF, pos.x));
@@ -748,11 +833,14 @@ function act(me, input, w, L) {
   if (grounded) underfoot(x, y);
   me.fg = floor.flip === 1 ? GRACE : floor.flip === 2 && me.fg > 0 ? me.fg - 1 : 0;
   const slick = grounded && floor.ice;
+  const deep = depth(me, L, clock, x, y);
+  const bowled = grounded && !me.fz ? struck(me, x, y) : 0;
   const target = move * SPEED;
-  const accel = !grounded ? AIR_ACCEL * (L.grav < 1 ? 0.7 : 1) : slick ? (move === 0 ? ICE_FRICTION : ICE_ACCEL) : move === 0 ? FRICTION : ACCEL;
+  const accel = me.fz || (!grounded && me.cv && !move) ? 0 : !grounded ? AIR_ACCEL * (L.grav < 1 ? 0.7 : 1) : slick ? (move === 0 ? ICE_FRICTION : ICE_ACCEL) : move === 0 ? FRICTION : ACCEL;
   if (me.vx < target) me.vx = Math.min(target, me.vx + accel * DT);
   else if (me.vx > target) me.vx = Math.max(target, me.vx - accel * DT);
-  if (move === 0 && Math.abs(me.vx) < (slick ? 0.05 : 0.6)) me.vx = 0;
+  if (me.fz) glide(me, w, x, y, grounded, deep);
+  else if (move === 0 && Math.abs(me.vx) < (slick ? 0.05 : 0.6)) me.vx = 0;
   if (move < 0) me.l = 1;
   else if (move > 0) me.l = 0;
 
@@ -765,13 +853,33 @@ function act(me, input, w, L) {
     air.up = false;
   } else weather(me, L, clock, x, y);
   me.co = grounded && !flying ? COYOTE : flying ? 0 : Math.max(0, me.co - 1);
-  if (go && jump && !me.jh) me.bu = BUFFER;
-  else me.bu = Math.max(0, me.bu - 1);
+  const pressed = go && jump && !me.jh;
+  me.bu = pressed ? BUFFER : Math.max(0, me.bu - 1);
   me.jh = jump ? 1 : 0;
   let jumped = false;
+  if (me.fz) {
+    me.bu = 0;
+    me.co = 0;
+    if (pressed) jumped = crack(me, w);
+  }
+  if (Math.abs(bowled) > BOWL) {
+    me.vx = bowled;
+    me.vy = -BOUNCE;
+    me.bu = 0;
+    me.co = 0;
+    me.bo = 1;
+    me.cv = 1;
+    jumped = true;
+    w.cue("boop");
+  }
   if (me.bu > 0 && me.co > 0) {
     me.vy = -JUMP_SPEED;
     if (grounded && floor.belt) me.vx += floor.belt;
+    const sled = sledUnder(me.parent, w);
+    if (sled) {
+      me.vx += sled;
+      me.cv = 1;
+    }
     me.bu = 0;
     me.co = 0;
     me.bo = 0;
@@ -779,20 +887,22 @@ function act(me, input, w, L) {
     me.fg = 0;
     jumped = true;
     w.cue("jump");
-    if (napAt(L, x, y) && die(me, w, x, y, "cat")) return;
+    rouse(me, w, L, x, y);
   }
   if (!jump && !me.bo && me.vy < -JUMP_SPEED * 0.45) me.vy = -JUMP_SPEED * 0.45;
   const wasFalling = me.vy;
-  if (air.up && !jumped) {
+  if (deep >= 0 && !jumped) me.vy += ((FROST.DRAFT - deep) * FROST.LIFT - me.vy * FROST.CALM) * DT;
+  else if (air.up && !jumped) {
     if (me.vy > air.y) me.vy = Math.max(air.y, me.vy - UPDRAFT * DT);
     else me.vy = Math.min(air.y, me.vy + FALL_GRAVITY * DT);
     if (me.vy < 0) me.bo = 1;
   } else me.vy = Math.min(MAX_FALL, me.vy + (me.vy > 0 ? FALL_GRAVITY : GRAVITY) * L.grav * DT);
 
-  leash(me, L, grounded && !jumped, move, x, y);
-  const push = apart(me, x, y, grounded, move);
+  let push = 0;
+  if (me.fz) stop.left = stop.right = false;
+  else push = apart(me, x, y, grounded, move);
   if (grounded && !jumped && !pinned && move && join(me, w, x, y, move)) return;
-  let drift = push + (grounded && !jumped ? floor.belt * DT : 0) + air.x * DT + air.lx;
+  let drift = push + (grounded && !jumped ? floor.belt * DT : 0) + air.x * DT;
   let own = pinned ? 0 : me.vx * DT;
   if (!pinned && (own + drift > 0 ? stop.right : stop.left)) {
     drift = push;
@@ -805,12 +915,14 @@ function act(me, input, w, L) {
     const allow = sweep(x, y, dx);
     x = Math.max(HALF, Math.min(L.w - HALF, x + dir * allow));
     if (allow < Math.abs(dx) - EPS && own * dir > 0) {
-      me.vx = drift * dir < 0 ? -drift / DT : 0;
+      const front = me.fz && wall && wall.e && wall.e.kind === "dog" ? wall.e : null;
+      const pace = front ? Math.max(front.mv * dir, me.vx * dir - RAM * DT) : 0;
+      me.vx = pace > 0 ? dir * Math.min(pace, me.vx * dir) : drift * dir < 0 ? -drift / DT : 0;
       if (grounded && !jumped && move === dir && latch(me, w, x, y, dir)) return;
     }
   }
 
-  let dy = me.vy * DT + air.ly;
+  let dy = me.vy * DT;
   let base = null;
   me.gr = 0;
   const x0 = x - HALF + EPS;
@@ -872,13 +984,15 @@ function act(me, input, w, L) {
   y += dy;
   if (jumped) me.gr = 0;
   if (me.gr && !grounded) {
+    if (base && base.type !== SOLID && base.e) me.vx -= sledUnder(base.e.id, w);
     if (base && base.type === DOG) w.cue("boop");
     else if (wasFalling > 9) w.cue("land");
   }
   if (me.gr) {
     me.bo = 0;
+    me.cv = 0;
     me.co = COYOTE;
-  }
+  } else if (me.fz && deep > FROST.DRAFT - 0.4 && deep < FROST.DRAFT + 0.4 && !jumped) me.gr = 1;
   if (me.gr && onSpring(L, x, y)) {
     me.vy = -SPRING_SPEED;
     me.gr = 0;
@@ -886,7 +1000,7 @@ function act(me, input, w, L) {
     me.bu = 0;
     me.bo = 1;
     w.cue("spring");
-    if (napAt(L, x, y) && die(me, w, x, y, "cat")) return;
+    rouse(me, w, L, x, y);
   }
 
   if (dangers(me, w, L, clock, x, y)) return;
@@ -913,5 +1027,5 @@ function act(me, input, w, L) {
     me.x = x;
     me.y = y;
   }
-  me.a = !me.gr ? (me.vy < 0 ? ANIM.jump : ANIM.fall) : me.vx !== 0 ? ANIM.walk : ANIM.idle;
+  me.a = !me.gr ? (me.vy < 0 && !me.fz ? ANIM.jump : ANIM.fall) : me.vx !== 0 && !me.fz ? ANIM.walk : ANIM.idle;
 }

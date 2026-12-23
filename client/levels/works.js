@@ -37,10 +37,8 @@ function assemblyLine(n) {
   a.ground(e, e + 7, G).ground(e + 7, e + 25, G + 3).spikes(e + 7, G + 3, 3).spikes(e + 21, G + 3, 4).belt(e + 10, G, 11, -3);
   press(a, e + 14, G, 3, 2.8, 1.2);
   a.ground(e + 25, e + 39, G).door(e + 32, G);
-  a.spawn(1, G);
-  a.sign(14.6, G, "stomp").sign(39.6, G, "belt");
-  if (n === 1) a.sign(m - 6, G, "push");
-  else a.sign(m - 3, G, "tower");
+  a.spawn(0, G);
+  a.sign(14, G, "stomp").sign(39, G, "belt");
   a.deco("pipes", 6.5, G).deco("furnace", e + 3, G).deco("gears", e + 28, G).deco("barrels", e + 37, G);
   return a.L;
 }
@@ -112,10 +110,9 @@ function hotPotato(n) {
   a.ground(c, c + 8, G).door(c + 1, G);
   if (n === 1) a.step(c - 3.5, G);
   a.ground(c + 8, c + 27, U).wall(c + 17, U, 2, 4).block(c + 17, 0, 2, U - 4, { pillar: 1 }).key(c + 21.5, U);
-  a.spawn(1, G);
-  a.sign(14.6, G, "bomb").sign(26, G, "wall");
-  if (n > 1) a.sign(c + 4.8, G, "tower");
-  a.deco("furnace", 3.4, G).deco("bombrack", 9.2, G).deco("gears", c + 11, U).deco("barrels", c + 25, U);
+  a.spawn(0, G);
+  a.sign(14.9, G, "bomb").sign(26.5, G, "wall");
+  a.deco("bombrack", 4, G).deco("gears", c + 11, U).deco("barrels", c + 25, U);
   return a.L;
 }
 
@@ -163,8 +160,7 @@ function spellIt(n) {
   a.word(belt, 2, [...belt].map((_, i) => [b0 + 4 + MIX[belt.length][i] * 4, under(G, n > 1 ? i % 2 : 0)]));
   a.ground(b1, g3 + 21, G).gate(g3, G, 9);
   a.key(g3 + 7, G).door(g3 + 12, G);
-  a.spawn(1, G).sign(14.6, G, "spell");
-  if (up === 3) a.sign(43, G, "tower");
+  a.spawn(0, G).sign(16.8, G, "spell");
   a.deco("furnace", 4, G).deco("pipes", g2 + 4.6, G).deco("bombrack", g3 + 17.5, G);
   return a.L;
 }
@@ -216,7 +212,6 @@ function shortFuse(n) {
   if (n > 1) for (let i = 0; i < gates; i++) a.plate(m + 4, G, 1, i + 1, 1);
   a.key(m + 13, G).door(m + 18, G);
   a.spawn(1, G);
-  a.sign(d + 2.6, G, "wall");
   a.deco("furnace", 4, G).deco("bombrack", 14, G).deco("gears", m + 9.5, G).deco("barrels", m + 25, G);
   return a.L;
 }
@@ -274,8 +269,8 @@ function bigBomb(n) {
   const last = n > 4 ? 3 : 3.5;
   a.ground(z, z + last, G + 3).spikes(z, G + 3, last).ground(z + last, z + 26, G);
   a.key(z + 10, G).door(z + 19, G);
-  a.spawn(1, G).sign(19, G, "roll");
-  a.deco("furnace", 4, G).deco("barrels", 12, G).deco("worklight", f + 2.5, G).deco("gears", z + 23.5, G);
+  a.spawn(1, G).sign(20, G, "roll");
+  a.deco("furnace", 4, G).deco("barrels", 12, G).deco("worklight", f + 2.5, G).deco("gears", z + 15, G).deco("worklight", z + 24, G);
   const t = PACE[n - 1];
   if (t) {
     const y = G - R;
@@ -292,4 +287,4 @@ function bigBomb(n) {
   return a.L;
 }
 
-export default { id: "works", name: "Boom Works", levels: [assemblyLine, hotPotato, spellIt, shortFuse, bigBomb] };
+export default { id: "works", theme: 4, name: "Boom Works", levels: [assemblyLine, hotPotato, spellIt, shortFuse, bigBomb] };

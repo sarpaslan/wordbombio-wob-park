@@ -29,9 +29,9 @@ function ferryRide(n) {
   a.lift(f1, G, boat, [[0, 0], [0, 0], [12, 0], [12, 0], [0, 0]], tide);
   a.lift(f2, G, boat, [[0, 0], [0, 0], [9, 0], [9, 0], [0, 0]], tide);
   a.lift(f3, G, boat, [[9, 0], [9, 0], [0, 0], [0, 0], [9, 0]], tide);
-  a.spawn(1, G).key(r + deck / 2, G + (k + 1) * 0.12 - k * 1.5 - HANG).door(end + 11, G);
-  a.sign(11.5, G, "raft").sign(isle + 3, G, "ride").sign(land - 2.5, G, n > 1 ? "tower" : "jump");
-  a.deco("umbrella", 3, G).deco("lamp", 8, G).deco("buoy", isle + 6.2, G).deco("rowboat", end + 5, G).deco("lamp", end + 9, G).deco("sandcastle", end + 15.5, G);
+  a.spawn(0, G).key(r + deck / 2, G + (k + 1) * 0.12 - k * 1.5 - HANG).door(end + 11, G);
+  a.sign(12.5, G, "raft").sign(land - 4.25, G, "ride");
+  a.deco("umbrella", 3, G).deco("lamp", 8, G).deco("buoy", isle + 1.2, G).deco("rowboat", end + 5, G).deco("lamp", end + 9, G).deco("sandcastle", end + 16, G);
   return a.L;
 }
 
@@ -60,9 +60,9 @@ function catNap(n) {
   a.crate(c, B, 6, 3, low);
   a.nap(15, 38, G, 27).nap(50.5, s - 0.5, G, 54.5).nap(s - 0.5, far + 2, B, c + 11);
   a.spring(far + 6, B).plank(far + 9.5, B - 5, 17.5);
-  a.spawn(3, G).key(u + 5, G).door(far + 21, B - 5);
-  a.sign(12.5, G, "shh").sign(far + 3.5, B, "spring");
-  a.deco("lamp", 1, G).deco("lamp", far + 12, B - 5).deco("crates", far + 25, B - 5).deco("sandcastle", far + 14, B).deco("rowboat", far + 21, B);
+  a.spawn(0, G).key(u + 5, G).door(far + 21, B - 5);
+  a.sign(12, G, "shh");
+  a.deco("lamp", 1, G).deco("lamp", far + 12, B - 5).deco("crates", far + 25.5, B - 5).deco("sandcastle", far + 14, B).deco("rowboat", far + 21, B);
   return a.L;
 }
 
@@ -105,9 +105,9 @@ function tipTheScales(n) {
   }
   a.ground(last, x4, E).water(x4, isle, E + 2.4).ground(isle, cape, E).water(cape, end, E + 2.4);
   a.scale(x4 + 1.5, cape + 1, E, deck, R, n === 1 || crew > up ? 1 : 0);
-  a.spawn(bank + 1, C).key(cape + deck, E - R - (crew - 1) * DOG_W - (n > 2 ? HANG : 2.9)).door(isle + 5, E);
-  a.sign(brink - 2.5, C, "scale").sign(cape - 2.5, E, n > 2 ? "tower" : "jump");
-  a.deco("lamp", bank + 1.5, C).deco("umbrella", x1 + 2.8, D).deco("buoy", shore - 2, D).deco("rowboat", last + 4, E).deco("lamp", isle + 2, E);
+  a.spawn(n < 4 ? bank : bank + 1, C).key(cape + deck, E - R - (crew - 1) * DOG_W - (n > 2 ? HANG : 2.9)).door(isle + 5, E);
+  a.sign(brink - 3, C, "scale");
+  a.deco("lamp", bank + 1.5, C).deco("umbrella", x1 + 3.5, D).deco("buoy", shore - 2, D).deco("rowboat", last + 4, E).deco("lamp", isle + 2, E);
   return a.L;
 }
 
@@ -159,7 +159,6 @@ function splitShift(n) {
     a.lift(e1 + 0.5, U, boat, [[0, 0], [0, 0], [16 - boat, 0], [16 - boat, 0], [0, 0]], 7 + n * 0.4);
   }
   a.spawn(1, G).key(g6 + 3.5, U).door(end - 6, G);
-  a.sign(9, G, "plate").sign(13, G, "spring").sign(g5 - 2, G, "shh");
   a.deco("lamp", 1, G).deco("umbrella", eave + 4, G).deco("sandcastle", eave + 9, G).deco("lamp", end - 1.5, G);
   return a.L;
 }
@@ -201,11 +200,9 @@ function highTide(n) {
   a.spring(6.6, f3).plank(10.5, deck, w - 10.5);
   a.tide([[0, 58], [wet, f0 + 0.2], [late, f2], [late + 14, deck + 2.2]]);
   a.spawn(w - 10, f0).key(29, deck - sky * DOG_W - HANG).door(w - 4, deck);
-  a.sign(12, f1, "tide");
-  if (n > 1) a.sign(w - 2, f0, "plate");
-  if (n > 2) a.sign(24, deck, "tower");
-  a.deco("lamp", 6.5, f1).deco("buoy", 8.6, f1).deco("umbrella", 13.5, deck).deco("sandcastle", 18.5, deck).deco("lamp", w - 1, deck);
+  a.sign(14, f1, "tide");
+  a.deco("lamp", 6.5, f1).deco("buoy", 8.6, f1).deco("umbrella", 13.5, deck).deco("sandcastle", 18.5, deck).deco("lamp", w - 8.5, deck);
   return a.L;
 }
 
-export default { id: "pier", name: "Puddle Pier", levels: [ferryRide, catNap, tipTheScales, splitShift, highTide] };
+export default { id: "pier", theme: 1, name: "Puddle Pier", levels: [ferryRide, catNap, tipTheScales, splitShift, highTide] };

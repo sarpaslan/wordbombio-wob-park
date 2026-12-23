@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, LEVEL_COUNT, PER_CHAPTER } from "../client/levels.js";
+import { DOG_H, LEVEL_COUNT, placeOf } from "../client/levels.js";
 import def, { clockOf, pathAt, stompAt } from "../client/world.js";
 import { flat, lab, noErrors, Pack, park, type Bot } from "./play.js";
 
@@ -80,7 +80,7 @@ describe("a new level", () => {
     it(`starts with everyone alive right after the last one restarted at ${lag} ms`, () => {
       const died: string[] = [];
       for (let lv = 1; lv < LEVEL_COUNT; lv++) {
-        if (lv % PER_CHAPTER === 0) continue;
+        if (placeOf(lv).part === 0) continue;
         const t = park(2, { lv: lv - 1, lag, jitter });
         const p = new Pack(t, 2);
         const { state } = t.game;

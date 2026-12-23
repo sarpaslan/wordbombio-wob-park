@@ -1,11 +1,15 @@
 import def, { PUSH, TICK } from "./world.js";
-import { BIG, CHAPTERS, DOG_H, PER_CHAPTER } from "./levels.js";
+import { BIG, CHAPTERS, DOG_H, LEVEL_COUNT, lastPart, placeOf } from "./levels.js";
+import { dropsOf } from "./drops.js";
 import { TILE, canvas as makeCanvas, loadArt, preload, sprite } from "./art.js";
 import { COLORS } from "./sprites.js";
 import { V, blit, canvas as view, eye, follow, fresh, g, near, resize, seen, shake } from "./view.js";
 import { P, attach, compose, listen, recOf } from "./picture.js";
+import { drawRun, drawRunBack, R, runCue, setRun, stepRun } from "./runner.js";
+import { dropSongs, fetchSong, readySong, stopSong } from "./song.js";
+import { SONGS } from "./levels/songs.js";
 import { drawBackdrop, drawLayer, drawWater, loaded, motes, setScene } from "./scene.js";
-import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads, drawMoving, drawWinds, setProps, springHit, toss, trapHit, useHints } from "./props.js";
+import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads, drawMoving, drawWinds, setProps, springHit, stirred, toss, trapHit, useHints } from "./props.js";
 import { drawCarried, drawCauses, drawCheer, drawDark, drawDogs, drawLost, floorY, setDogs } from "./dogs.js";
 import { drawBall, drawBallMark, drawGhosts, setGhosts } from "./ghosts.js";
 import { drawHud, drawIris, drawOffscreen, drawStale, setHud } from "./hud.js";
@@ -19,7 +23,7 @@ const pad = document.getElementById("pad");
 const CLEAR_MS = 2600;
 const CHAPTER_MS = 4200;
 const SHUT_MS = 230;
-const OPEN_MS = 280;
+const OPEN_MS = 170;
 const HEAVE_S = PUSH.HEAVE / TICK;
 const ROLL_S = 0.5;
 const FIREWORKS = COLORS.map((c) => ({ ...fx.FIREWORK, colors: [c, "#ffffff"] }));
@@ -40,7 +44,7 @@ let restartAt = 0;
 let nextArt = 0;
 let away = false;
 let calmTill = 0;
-const asked = { skip: "", restart: "" };
+let asked = "";
 
 function measure() {
   resize(pad);
@@ -93,10 +97,25 @@ function touchPad() {
   };
   pad.addEventListener("pointerup", up);
   pad.addEventListener("pointercancel", up);
+  view.addEventListener("pointerdown", (e) => {
+    if (!P.L || !P.L.song || e.button !== 0) return;
+    initSound();
+    view.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, "jump");
+    apply();
+  });
+  view.addEventListener("pointerup", up);
+  view.addEventListener("pointercancel", up);
   window.addEventListener("blur", () => {
     held.clear();
     apply();
   });
+}
+
+function songOf(index) {
+  if (index >= LEVEL_COUNT) return "";
+  const { id } = CHAPTERS[placeOf(index).chapter];
+  return SONGS[id] ? id : "";
 }
 
 function onLevel(L) {
@@ -106,6 +125,10 @@ function onLevel(L) {
   setDogs(L);
   setGhosts(L);
   setHud(L);
+  setRun(L);
+  document.body.classList.toggle("run", !!L.song);
+  if (L.song) readySong(L.song);
+  dropSongs(L.song, songOf(L.index + 1));
   fx.clear();
   fresh();
   const now = performance.now();
@@ -126,7 +149,6 @@ function onHit(v, now) {
   sfx("oops");
   if (cause === "water") wbSound("study_slide_splash", 1.6);
   else if (cause === "button") wbSound("explosion", 0.8);
-  else if (cause === "cat") wbSound("cat_meow", 1.2);
   else if (cause === "bell") wbSound("study_ship_bell", 1.4);
   else if (cause === "ghost") wbSound("ghost_talking", 1.6);
   else if (cause === "hive") wbSound("study_booth_squeak", 1.4);
@@ -187,7 +209,8 @@ function cue(c) {
   const r = recOf(e.id);
   const x = e.x;
   const y = e.y;
-  const vol = c.mine ? 1 : near(x, y) * 0.75;
+  if (L.song && runCue(c.name, e)) return;
+  const vol = c.mine ? 1 : near(x, y) * (L.song ? 0 : 0.75);
   switch (c.name) {
     case "jump":
       sfx("jump", vol, 0.95 + Math.random() * 0.1);
@@ -229,6 +252,9 @@ function cue(c) {
       sfx("spring", vol);
       springHit(x, y, now);
       fx.emit(x * TILE, y * TILE, 6, fx.DUST);
+      break;
+    case "hiss":
+      wbSound("cat_meow", 1.3 * Math.max(vol, 0.5), 1.15);
       break;
     case "latch":
       sfx("latch", vol);
@@ -287,15 +313,16 @@ function onState() {
   const now = performance.now();
   if (s.lv !== voteLv) {
     voteLv = s.lv;
-    asked.skip = "";
-    asked.restart = "";
+    asked = "";
   }
   if (s.phase !== lastPhase) {
     const was = lastPhase;
     lastPhase = s.phase;
     if (was === 0 && s.phase === 1) {
       cheerAt = now + 600;
-      shutAt = now + ((s.lv + 1) % PER_CHAPTER === 0 ? CHAPTER_MS : CLEAR_MS) - SHUT_MS;
+      const song = songOf(s.lv + 1);
+      if (song) readySong(song);
+      shutAt = now + (lastPart(s.lv) ? CHAPTER_MS : CLEAR_MS) - SHUT_MS;
     }
     if (s.phase === 2 && was !== 2) {
       sfx("finish");
@@ -303,8 +330,7 @@ function onState() {
     }
   }
   if (s.phase !== 0) return;
-  if (Array.isArray(s.skip)) askVote(s.skip, "skip");
-  if (Array.isArray(s.redo)) askVote(s.redo, "restart");
+  if (Array.isArray(s.redo)) askVote(s.redo);
 }
 
 const here = () => {
@@ -312,39 +338,23 @@ const here = () => {
   return () => wb.state && wb.state.phase === 0 && wb.state.lv === lv && wb.state.tries === tries;
 };
 
-function askVote(list, kind) {
+function askVote(list) {
   const me = wb.me && wb.me.sid;
   if (!P.mine) return;
   if (!me || list.length === 0 || list.includes(me)) {
-    if (list.length === 0) asked[kind] = "";
+    if (list.length === 0) asked = "";
     return;
   }
   const key = `${list[0]}:${wb.state.lv}:${wb.state.tries}`;
-  if (asked[kind] === key) return;
-  asked[kind] = key;
+  if (asked === key) return;
+  asked = key;
   sfx("vote");
   if (typeof wb.ask !== "function") return;
   const name = wb.player(list[0])?.name || "A friend";
-  const text = kind === "skip" ? `${name} wants to skip this level` : `${name} wants to start this level over`;
-  const accept = kind === "skip" ? "Skip" : "Restart";
   const same = here();
-  Promise.resolve(wb.ask({ text, from: list[0], accept, decline: "Keep playing", timeout: 15000 }))
+  Promise.resolve(wb.ask({ text: `${name} wants to start this level over`, from: list[0], accept: "Restart", decline: "Keep playing", timeout: 15000 }))
     .then((yes) => {
-      const field = kind === "skip" ? "skip" : "redo";
-      if (yes && same() && !(wb.state[field] || []).includes(me)) wb.send(kind);
-    })
-    .catch(() => {});
-}
-
-function asking() {
-  if (typeof wb.confirm !== "function") {
-    wb.send("skip");
-    return;
-  }
-  const same = here();
-  Promise.resolve(wb.confirm({ title: "Skip level", text: "Ask the pack to skip this level? A skipped level gives no points.", confirm: "Ask to skip" }))
-    .then((yes) => {
-      if (yes && same()) wb.send("skip");
+      if (yes && same() && !(wb.state.redo || []).includes(me)) wb.send("restart");
     })
     .catch(() => {});
 }
@@ -379,7 +389,6 @@ function buttons() {
   wb.setButtons([
     { id: "restart", label: "Restart level (R)", icon: iconUrl("restart"), onClick: restarting },
     { id: "names", label: "Name tags", icon: iconUrl("tag"), on: tagsOn, onClick: (on) => (tagsOn = on) },
-    { id: "skip", label: "Skip this level", icon: iconUrl("skip"), onClick: asking },
   ]);
 }
 
@@ -443,8 +452,24 @@ function look() {
     }
     return;
   }
+  if (eye.mine) peek(L, P.mine);
+  const cat = stirred();
+  if (cat) {
+    eye.x0 = Math.min(eye.x0, cat.x);
+    eye.x1 = Math.max(eye.x1, cat.x);
+  }
   if (P.ball) chased(P.ball.x);
   for (const r of P.ghosts) if (r && r.f.g === BIG) chased(r.x);
+}
+
+function peek(L, r) {
+  let deep = 0;
+  for (const d of dropsOf(L)) {
+    if (Math.abs(d.y - r.gy) > 0.6) continue;
+    const away = Math.abs(d.x - r.x);
+    if (away < 5) deep = Math.max(deep, Math.min(1, (5 - away) / 2.5) * (d.to - d.y - 2.5));
+  }
+  eye.y1 = Math.max(eye.y1, r.gy + Math.min(9.5, deep));
 }
 
 function chased(x) {
@@ -454,7 +479,16 @@ function chased(x) {
 function ambient(dt) {
   const x = V.camX + Math.random() * V.w;
   const y = V.camY + V.h * (0.1 + Math.random() * 0.8);
-  const c = P.L.chapter;
+  const c = P.L.theme;
+  if (P.L.song) {
+    if (P.L.rail) for (let k = dt / 26; Math.random() < k; k--) fx.emit(V.camX + V.w * (0.3 + Math.random() * 0.9), V.camY + Math.random() * V.h, 1, fx.STREAK);
+    else if (Math.random() < dt / 260) {
+      MOTE.colors = motes.colors;
+      MOTE.gravity = -1;
+      fx.emit(x, y, 1, MOTE);
+    }
+    return;
+  }
   if (c === 2 && Math.random() < dt / 300) fx.emit(x, y, 1, fx.FIREFLY);
   else if (c === 3 && Math.random() < dt / 110) {
     FLAKE.colors = motes.colors;
@@ -471,7 +505,7 @@ function party(now) {
   if (now >= cheerAt) {
     cheerAt = Infinity;
     const s = wb.state;
-    sfx(s && (s.lv + 1) % PER_CHAPTER === 0 ? "chapter" : "clear");
+    if (!L.song) sfx(s && lastPart(s.lv) ? "chapter" : "clear");
     if (L.door) fx.emit((L.door.x + 1) * TILE, L.door.y * TILE, 60, fx.CONFETTI);
   } else if (cheerAt !== Infinity && P.dogs.every((r) => !r || r.f.in)) cheerAt = now;
   if (lastPhase === 2 && now - fireAt > 420) {
@@ -483,8 +517,8 @@ function party(now) {
 function closing(x) {
   if (x < 0) return 2;
   if (x < 8) return 2 - x / 8;
-  if (x < 14) return 1;
-  return Math.max(0, 1 - (x - 14) / 5);
+  if (x < 15) return 1;
+  return Math.max(0, 1 - (x - 15) / 4);
 }
 
 function iris(now) {
@@ -500,6 +534,27 @@ function iris(now) {
   if (v && !v.f.in) drawIris(v.x, Math.min(v.y - 0.75, floorY(v.y)), k, 4);
   else if (L.door && now > shutAt) drawIris(L.door.x + 1, L.door.y + 1.5, k, 4);
   else drawIris(L.spawn.x + 3, L.spawn.y - 0.75, k, 4);
+}
+
+function camera(L, dt, now) {
+  look();
+  if (P.mine && P.mine.jumped && !seen(P.mine.x, P.mine.y, -3)) V.cut = true;
+  for (const r of P.dogs) if (r && !r.mine && r.jumped) calmTill = now + 1200;
+  eye.calm = now < calmTill;
+  follow(L, dt, now);
+}
+
+function drawPark(dt, now) {
+  drawMoving(dt, now);
+  if (lastPhase === 1 || lastPhase === 2) drawCheer(now);
+  drawDogs(now);
+  drawCarried(now);
+  drawGhosts(now, false);
+  drawFront(now);
+  drawBall(now);
+  drawLost(now);
+  drawWinds(dt, now);
+  drawBooms(now);
 }
 
 function frame(now) {
@@ -523,33 +578,26 @@ function frame(now) {
   if (now > nextArt) {
     nextArt = Infinity;
     preload(L.index + 1);
+    const song = songOf(L.index + 1);
+    if (song) fetchSong(song);
   }
   useHints(!(wb.options && wb.options.hints === false));
-  look();
+  const running = !!L.song;
   if (now < recut) {
     V.cut = true;
     if (P.mine) recut = now;
   }
-  if (P.mine && P.mine.jumped && !seen(P.mine.x, P.mine.y, -3)) V.cut = true;
-  for (const r of P.dogs) if (r && !r.mine && r.jumped) calmTill = now + 1200;
-  eye.calm = now < calmTill;
-  follow(L, dt, now);
+  if (running) stepRun(dt, now);
+  else camera(L, dt, now);
   fx.step(dt);
   ambient(dt);
   party(now);
   drawBackdrop(now);
   drawLayer();
+  if (running) drawRunBack();
   drawBack(dt, now);
-  drawMoving(dt, now);
-  if (lastPhase === 1 || lastPhase === 2) drawCheer(now);
-  drawDogs(now);
-  drawCarried(now);
-  drawGhosts(now, false);
-  drawFront(now);
-  drawBall(now);
-  drawLost(now);
-  drawWinds(dt, now);
-  drawBooms(now);
+  if (running) drawRun(now);
+  else drawPark(dt, now);
   fx.drawBits(blit);
   fx.draw(g, V.S, V.px, V.py, V.cw, V.ch);
   drawWater(now, P.tide);
@@ -558,12 +606,15 @@ function frame(now) {
   drawGhosts(now, true);
   drawCauses(now);
   setTagHeight(Math.round(Math.max(15 * V.ratio, Math.min(24 * V.ratio, 6 * V.goal))));
-  drawTags(tagsOn);
+  drawTags(tagsOn, running, running && R.tight);
   drawFuses(now);
-  drawOffscreen();
-  drawBallMark(now);
+  if (running) clearNames();
+  else {
+    drawOffscreen();
+    drawBallMark(now);
+  }
   iris(now);
-  drawHud();
+  drawHud(running ? R.count : undefined);
   tickHums(dt);
   showCursor();
 }
@@ -588,11 +639,14 @@ async function main() {
   buttons();
   world.on("cue", cue);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopHums();
+    if (!document.hidden) return;
+    stopHums();
+    stopSong(0.05);
   });
   if (typeof wb.on === "function") {
     wb.on("state", onState);
     wb.on("start", resumeMusic);
+    wb.on("stop", () => stopSong());
     wb.on("players", () => {
       const keep = new Set();
       for (const p of wb.players || []) if (wb.player(p.sid)) keep.add(p.sid);

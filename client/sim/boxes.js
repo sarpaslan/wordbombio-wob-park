@@ -147,7 +147,7 @@ function solids(L, me, isDog, parity, x, y) {
 }
 
 function meet(me, d, w, x, y, bx, by) {
-  if ((!me.mv && !d.mv) || !me.gr || me.lt || d.lt || d.dd || d.a > 1 || (d.parent || 0) !== (me.parent || 0) || Math.abs(by - y) > 0.2) return bx;
+  if ((!me.mv && !d.mv) || !me.gr || me.lt || d.lt || d.dd || (d.a > 1 && !d.fz) || (d.parent || 0) !== (me.parent || 0) || Math.abs(by - y) > 0.2) return bx;
   if (!d.mv && (bx - x) * me.mv < 0 && Math.abs(bx - x) > DOG_W - SLIVER) return bx;
   const age = Math.min(AGE, w.tick - w.tickOf(d)) / TICK;
   if (age <= 0) return bx;
@@ -176,9 +176,11 @@ export function gather(me, w, L, x, y, isDog) {
     abs(d, w);
     body(at.x - HALF, at.y - DOG_H, DOG_W, DOG_H);
     if (d.id === me.id || (isDog && d.rs !== me.rs)) continue;
-    const bx = isDog ? meet(me, d, w, x, y, at.x, at.y) : at.x;
-    const b = box(DOG, bx - HALF, at.y - DOG_H, DOG_W, DOG_H, d);
-    b.rider = carries(d, me.id, w);
+    const rider = carries(d, me.id, w);
+    const cube = isDog && d.fz > 0;
+    const bx = isDog && cube === me.fz > 0 ? meet(me, d, w, x, y, at.x, at.y) : at.x;
+    const b = box(cube && !rider ? CRATE : DOG, bx - HALF, at.y - DOG_H, DOG_W, DOG_H, d);
+    b.rider = rider;
   }
   for (const c of w.all("crate")) {
     const spec = L.crates[c.i];

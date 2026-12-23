@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createTestGame } from "@wordbombio/sdk/testing";
 import def, { clockOf, levelOf, pathAt } from "../client/world.js";
-import { CAUSES, CHAPTERS, DOG_H, DOG_W, level, LEVEL_COUNT, PER_CHAPTER, standSpots, type Level } from "../client/levels.js";
-import { Park, options, type ParkGame } from "../src/park.js";
+import { CAUSES, DOG_H, DOG_W, level, LEVEL_COUNT, placeOf, standSpots, startOf, type Level } from "../client/levels.js";
+import { LEVEL_PTS, Park, options, type ParkGame } from "../src/park.js";
 
 export interface Saved {
   board: string;
@@ -12,10 +12,10 @@ export interface Saved {
 }
 
 export interface Setup {
-  trip?: string;
   lv?: number;
   lag?: number;
   jitter?: number;
+  early?: number;
   saved?: Saved[];
 }
 
@@ -25,20 +25,25 @@ export function noErrors(): void {
   for (const t of played.splice(0)) assert.deepEqual(t.errors.map((e) => e.message), []);
 }
 
-export function park(players: number, { lv = 0, trip = CHAPTERS[Math.floor(lv / PER_CHAPTER)].id, lag = 0, jitter = 0, saved = [] }: Setup = {}) {
+export function park(players: number, { lv = 0, lag = 0, jitter = 0, early = 0, saved = [] }: Setup = {}) {
+  let host: Park | undefined;
   const t = createTestGame(
     (game: ParkGame) => {
-      new Park(game, {
+      host = new Park(game, {
         submit(board, player, ms, { variant } = {}) {
           saved.push({ board, variant, user: typeof player === "string" ? player : player.userId, ms });
           return Promise.resolve("saved");
         },
       });
     },
-    { world: def, options: { defs: options, values: { trip } } as never, players: Array.from({ length: players }, (_, i) => ({ name: `P${i + 1}` })) },
+    { world: def, options: { defs: options, values: {} } as never, players: Array.from({ length: players }, (_, i) => ({ name: `P${i + 1}` })) },
   );
   played.push(t);
   t.start();
+  if (early) t.advance((early * 1000) / 60);
+  const first = lv - placeOf(lv).part;
+  if (first) host?.["load"](first);
+  for (const sid of sids(players)) t.game.state.pts[sid] = first * LEVEL_PTS;
   t.advance(300);
   while (t.game.state.lv < lv) {
     for (const d of t.game.world.all("dog")) t.game.world.set(d, { in: 1 });
@@ -246,11 +251,11 @@ export function flatten(): void {
   }
 }
 
-const LAB = 3 * PER_CHAPTER;
+const LAB = startOf("peaks");
 
-export function lab(n: number, L: Level, setup: Omit<Setup, "lv" | "trip"> = {}): Pack {
+export function lab(n: number, L: Level, setup: Omit<Setup, "lv"> = {}): Pack {
   const slot = levelOf({ lv: LAB, n });
   assert.ok(slot);
-  Object.assign(slot, L, { index: LAB, chapter: 3, players: n, stage: "lab", spots: standSpots(L) });
+  Object.assign(slot, L, { index: LAB, chapter: placeOf(LAB).chapter, theme: 3, players: n, stage: "lab", spots: standSpots(L) });
   return new Pack(park(n, { ...setup, lv: LAB }), n);
 }

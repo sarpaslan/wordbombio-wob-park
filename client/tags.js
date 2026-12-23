@@ -154,6 +154,22 @@ function overGhost(x, y, w, h) {
   return false;
 }
 
+function thin(n) {
+  let edge = Infinity;
+  let last = Infinity;
+  for (let k = 0; k < n; k++) {
+    let s = null;
+    for (let i = 0; i < n; i++) {
+      const mid = SLOTS[i].x + SLOTS[i].t.w / 2;
+      if (mid < last && (!s || mid > s.x + s.t.w / 2)) s = SLOTS[i];
+    }
+    if (!s) return;
+    last = s.x + s.t.w / 2;
+    if (s.x + s.w < edge && s.x > 0) edge = s.x - 2;
+    else if (!s.mine) s.w = 0;
+  }
+}
+
 function drawTag(s) {
   const t = s.t;
   const x = Math.max(2, Math.min(V.cw - s.w - 2, s.x));
@@ -175,13 +191,13 @@ function depthOf(r) {
   return d;
 }
 
-export function drawTags(on) {
+export function drawTags(on, running, tight) {
   const S = V.S;
   let n = 0;
   for (const r of P.dogs) {
     if (!r || (r.gone && !r.dead) || (!on && !r.dead) || r.f.in || !r.owner || n >= SLOTS.length) continue;
     const t = tagFor(r.owner, r.f.c, r.mine);
-    if (!t.w) continue;
+    if (!t.w || (running && Math.abs((r.x * TILE - V.camX) / V.w - 0.5) > 0.5)) continue;
     const still = r.dead;
     let rider = false;
     if (!still) for (const o of P.dogs) if (o && o.parent === r.id && !o.f.in) rider = true;
@@ -203,7 +219,8 @@ export function drawTags(on) {
       s.y = headY - t.h - Math.round(t.h * 0.3) - 3 * S - (still ? 0 : r.lift * S);
     }
   }
-  for (let i = 1; i < n; i++) {
+  if (tight) thin(n);
+  for (let i = 1; i < n && !tight; i++) {
     const a = SLOTS[i];
     if (a.side !== 0) continue;
     for (let j = 0; j < i; j++) {
@@ -215,7 +232,7 @@ export function drawTags(on) {
       }
     }
   }
-  for (let i = 0; i < n; i++) if (!SLOTS[i].mine) drawTag(SLOTS[i]);
+  for (let i = 0; i < n; i++) if (!SLOTS[i].mine && SLOTS[i].w) drawTag(SLOTS[i]);
   for (let i = 0; i < n; i++) if (SLOTS[i].mine) drawTag(SLOTS[i]);
 }
 

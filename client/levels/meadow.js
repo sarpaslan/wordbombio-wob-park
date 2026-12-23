@@ -23,20 +23,22 @@ function start(a, n, to, top) {
 function helloPark(n) {
   const row = by(n, [4, 4, 5, 5, 5, 6, 6, 6]);
   const U = 16;
-  const B = 28;
-  const e = 43 + row * 6;
-  const w = e + 14;
-  const a = level("Hello, Park", w, 34);
-  a.block(0, U, 22, 4).block(22, U - 2, 7, 6).block(29, U, 6, 4).block(35, U + DITCH, 3.5, 4 - DITCH).block(38.5, U, 7.5, 4);
-  a.block(46, U + DITCH, e - 46, 4 - DITCH).block(e, U, 7, 4);
-  a.button(1, U).sign(9.5, U, "move").sign(19.5, U, "jump").sign(42, U, "dont");
-  press(a, 36, U + DITCH);
+  const T = 7;
+  const B = 31;
+  const e = 49 + row * 6;
+  const w = e + 16;
+  const a = level("Hello, Park", w, 37);
+  a.block(0, U, 28, T).block(28, U - 2, 7, T + 2).block(35, U, 6, T).block(41, U + DITCH, 3.5, T - DITCH).block(44.5, U, 7.5, T);
+  a.block(52, U + DITCH, e - 52, T - DITCH).block(e, U, 9, T);
+  a.button(1, U).sign(17, U, "jump").sign(23.9, U, "goal").sign(48, U, "dont").sign(e + 5.5, U, "lift");
+  press(a, 42, U + DITCH);
   for (let i = 0; i < row; i++) {
-    press(a, 46.75 + i * 6, U + DITCH);
-    if (i) a.plank(43 + i * 6, U, 3);
+    press(a, 52.75 + i * 6, U + DITCH);
+    if (i) a.plank(49 + i * 6, U, 3);
   }
+  a.lift(e + 9.5, U, 6, [[0, 0], [0, 0], [0, B - U], [0, B - U], [0, 0]], 12);
 
-  const k = w - 16;
+  const k = w - 18;
   a.ground(k + 5, w, B).ground(k, k + 5, B - 5).spring(k + 5.5, B).key(k + 1.5, B - 5);
   a.ground(k - 6, k, B).water(k - 9, k - 6, B + 1).ground(k - 13, k - 9, B).water(k - 16, k - 13, B + 1);
   let x = 0;
@@ -47,11 +49,11 @@ function helloPark(n) {
     x = d + 3.5;
   }
   a.ground(x, k - 16, B);
-  a.button(1, B).door(9, B).sign(18, B, "door").sign(w - 2, B, "spring");
-  a.spawn(8, U);
+  a.button(1, B).door(9, B).sign(18, B, "door").sign(k + 10.5, B, "spring");
+  a.spawn(9, U);
 
-  a.deco("tree", 14, U).deco("bush", 25.5, U - 2).deco("flowers", 32, U).deco("sunflowers", e + 3.5, U);
-  a.deco("mailbox", 13.5, B).deco("tree", 28.5, B).deco("bush", 38.5, B).deco("flowers", k - 11, B).deco("fence", k - 3, B);
+  a.deco("tree", 10, U).deco("bush", 31.5, U - 2).deco("flowers", 38, U);
+  a.deco("tree", 28.5, B).deco("bush", 38.5, B).deco("flowers", k - 11, B).deco("fence", k - 3, B);
   if (row > 4) a.deco("sunflowers", 48.5, B);
   if (row > 5) a.deco("tree", 57, B);
   return a.L;
@@ -73,39 +75,44 @@ function puppyPile(n) {
   if (k > 1) a.block(79.5, U - DITCH, 3, DITCH);
   a.hive(44, M).hive(73, U).hive(x + 5.5, top);
   a.door(66, U).key(x + 7.4, top);
-  a.sign(17.5, G, n === 1 ? "push" : "tower");
+  a.sign(18, G, n === 1 ? "push" : "tower");
   if (k > 1) a.sign(86, U, "stack");
-  a.deco("tree", 7.5, G).deco("flowers", 13.5, G).deco("bush", 30.5, M).deco("fence", 57.5, U).deco("sunflowers", x + 9.4, top);
+  a.deco("tree", 7.5, G).deco("flowers", 13.5, G).deco("bush", 30.5, M).deco("fence", 57.5, U);
   return a.L;
 }
 
 function heaveHo(n) {
   const G = 24;
+  const U = G - 4.5;
   const all = n > 4 ? Math.ceil(n * 0.75) : n;
   const most = Math.ceil(n * 0.75);
-  const c1 = n > 4 ? 35 : 28;
-  const pits = [c1 + 10];
-  if (n > 4) pits.push(c1 + 31);
-  const end = pits[pits.length - 1] + 6;
-  const big = end + 8;
-  const bank = big + 8 + Math.max(5, most * DOG_W + 3);
-  const a = level("Heave Ho", bank + 14, 34);
-  a.ground(0, 12, G - 4).ground(12, 14, G + 3).water(12, 20, G + 1.5);
-  let x = 20;
-  for (const p of pits) {
-    a.ground(x, p, G).ground(p, p + 6, G + DITCH).spikes(p, G + DITCH, 6);
-    x = p + 6;
+  const lane = n > 4 ? 16 : 11;
+  const first = n > 4 ? 22 : 17;
+  const pits = [];
+  const crates = [];
+  let x = 9 + first;
+  for (let i = 0; i < (n > 4 ? 2 : 1); i++) {
+    crates.push([x, 6, DITCH, i ? Math.ceil(n / 2) : all]);
+    pits.push([x + 13, 6, DITCH]);
+    x += 19 + lane;
   }
-  a.ground(x, bank, G).water(bank, bank + 9, G + 1.5).ground(bank + 9, bank + 14, G);
-  a.crate(c1, G, 6, DITCH, all);
-  if (n > 4) a.crate(c1 + 21, G, 6, DITCH, Math.ceil(n / 2));
-  a.crate(big, G, 8, 5, most);
-  a.spring(big - 4.5, G);
-  a.spawn(20, G).key(9.5, G - 4).door(3, G - 4);
-  a.sign(c1 + 8.3, G, "heave");
-  a.deco("mailbox", 6.75, G - 4).deco("tree", 1.5, G - 4).deco("flowers", 22.5, G).deco("bush", end + 1.75, G);
-  a.deco("fence", big + 10, G).deco("tree", bank + 12, G);
-  if (n > 4) a.deco("tree", 29, G).deco("flowers", c1 + 18.5, G);
+  crates.push([x, 8, 5, most]);
+  pits.push([x + 15, 8, 5 - DITCH]);
+  const cliff = x + 23;
+  const a = level("Heave Ho", cliff + 18, 34);
+  a.water(0, 9, G + 1.5);
+  let from = 9;
+  for (const [p, wide, deep] of pits) {
+    a.ground(from, p, G).ground(p, p + wide, G + deep).spikes(p, G + deep, wide);
+    from = p + wide;
+  }
+  a.ground(cliff, cliff + 18, U);
+  for (const [at, wide, tall, need] of crates) a.crate(at, G, wide, tall, need);
+  a.spawn(10.5, G).key(cliff + 6.5, U).door(cliff + 13, U);
+  a.sign(crates[0][0] - 5.7, G, "heave");
+  a.deco("flowers", pits[0][0] - 3, G).deco("bush", x - 5, G).deco("tree", x - 2.4, G);
+  a.deco("fence", cliff + 3, U).deco("mailbox", cliff + 16.75, U).deco("sunflowers", cliff + 10, U);
+  if (n > 4) a.deco("tree", crates[1][0] - 4, G).deco("flowers", pits[1][0] - 3, G);
   return a.L;
 }
 
@@ -138,9 +145,9 @@ function holdTheGate(n) {
   if (n === 1) a.step(12, G).crate(p2 + 3.5, G, 2, 1.5, 1).crate(z + 4.5, G - 2, 2, 1.5, 1);
   a.hive(b - 4.5, G).button(b + 13, G - up, -1);
   a.key(b + 6, G - up).door(g3 + 12, G);
-  a.sign(16.5, G, "plate");
-  a.deco("tree", 6, G).deco("bush", 10.3, G).deco("flowers", g1 + 9, G).deco("tree", g1 + 13, G);
-  a.deco("flowers", z - 4.5, G).deco("mailbox", g3 + 10.5, G);
+  a.sign(n === 1 ? 17.5 : 14.6, G, "plate");
+  a.deco("tree", 4.4, G).deco("bush", 8.9, G).deco("flowers", g1 + 9, G).deco("tree", g1 + 13, G);
+  a.deco("flowers", z - 4.5, G).deco("mailbox", g3 + 10.1, G);
   if (n > 1) a.deco("sunflowers", z + 5, G);
   return a.L;
 }
@@ -165,10 +172,10 @@ function hayride(n) {
   a.button(wall + 11, top, -1);
   a.spawn(6, seat).key(wall + 3.5, top).door(e - 13, B);
   a.sign(20.5, seat, n === 1 ? "push" : "hayride");
-  a.deco("hay", 6, seat).deco("tree", 10, seat).deco("fence", 15, seat);
+  a.deco("hay", 6, seat).deco("tree", 10, seat).deco("fence", 14.6, seat);
   a.deco("flowers", 43.5, B).deco("flowers", e - 6.5, B);
   if (far) a.deco("sunflowers", 54, B);
   return a.L;
 }
 
-export default { id: "meadow", name: "Sunny Meadow", levels: [helloPark, puppyPile, heaveHo, holdTheGate, hayride] };
+export default { id: "meadow", theme: 0, name: "Sunny Meadow", levels: [helloPark, puppyPile, heaveHo, holdTheGate, hayride] };

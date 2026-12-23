@@ -14,14 +14,14 @@ function dontBlink(n) {
   a.crate(30, G, 5, 2.25, crew).crate(61, G, 4, 2.25, crew);
   a.block(97, top, 4, 1);
   if (n === 1) a.step(92, U);
-  a.spawn(12, G).key(99, top).door(124, U);
+  a.spawn(n > 7 ? 11 : 12, G).key(99, top).door(124, U);
   a.ghost(23, G - 5.8, SHY, { from: 26 });
   a.ghost(n > 1 ? 84 : 115, U - 5.8, SHY, { from: n > 1 ? 68 : 104 });
   if (n > 2) a.ghost(56, G - 5.8, SHY, { from: 60 });
   if (n > 1) a.ghost(115, U - 5.8, SHY, { from: 93 });
   if (n > 5) a.ghost(86, U - 9, SHY, { from: 92 });
-  a.sign(4, G, "watch").sign(88, U, n === 1 ? "push" : "tower");
-  a.deco("lantern", 8, G).deco("deadtree", 23, G).deco("grave", 41, G).deco("pumpkin", 44.5, G).deco("deadtree", 56, G).deco("grave", 70, G);
+  a.sign(25.6, G, "watch");
+  a.deco("lantern", 8, G).deco("deadtree", 3.5, G).deco("grave", 41, G).deco("pumpkin", 44.5, G).deco("deadtree", 56, G).deco("grave", 70, G);
   a.deco("deadtree", 84, U).deco("pumpkin", 105, U).deco("deadtree", 115, U).deco("lantern", 121, U);
   return a.L;
 }
@@ -37,7 +37,7 @@ function lampHop() {
   a.step(83, G).block(90, G - ledge(1), 4, 1);
   a.spawn(10, G).key(92, G - ledge(1)).door(156, U);
   a.ghost(29, G - 6, MOTH, { from: 20 }).ghost(60, G - 7, MOTH, { from: 42 }).ghost(98, G - 7, MOTH, { from: 77 }).ghost(144, U - 6, MOTH, { from: 119 });
-  a.sign(18, G, "lamp").sign(79, G, "push");
+  a.sign(20, G, "lamp");
   a.deco("deadtree", 29, G).deco("pumpkin", 38.5, G).deco("grave", 57.5, G).deco("deadtree", 98, G).deco("grave", 120, U).deco("deadtree", 144, U).deco("pumpkin", 148.5, U);
   return a.set({ dark: 1 }).L;
 }
@@ -67,13 +67,13 @@ function stayInTheLight(n) {
   a.plate(px, G, need, 0).lamp(px + pw / 2, G, few ? 6 : wide).gate(gx, G, 6);
   a.plate(bx, G, 1, 0, 1).lamp(bx + 1.5, G, few ? 6 : wide);
   a.lamp(tx - (few ? 6.5 : 5.5), G, wide).block(tx, top, 4, 1).lamp(end - 6, G, wide);
-  a.spawn(10, G).key(tx + 2, top).door(end - 5, G);
+  a.spawn(n < 5 ? 13 : 10, G).key(tx + 2, top).door(end - 5, G);
   a.ghost(29, G - 6, MOTH, { from: 24 }).ghost(bx + 6, G - 7, MOTH, { from: 32 });
   if (n > 3) a.ghost(gx + 6.5, G - 7, MOTH, { from: 32 });
   if (n > 5) a.ghost(tx + 8, G - 7, MOTH, { from: gx });
   if (n > 7) a.ghost(tx + 15, G - 7, MOTH, { from: gx });
-  a.sign(17.5, G, "light").sign(px - 2.5, G, "plate").sign(tx - 3.5, G, "tower");
-  a.deco("deadtree", 29, G).deco("grave", gx + 6.5, G).deco("deadtree", bx + 6, G).deco("grave", tx + 8, G);
+  a.sign(8.3, G, "light");
+  a.deco("deadtree", 29, G).deco("grave", gx + 6.5, G).deco("deadtree", bx + 5.5, G).deco("grave", tx + 8, G);
   if (few) a.deco("pumpkin", 41.5, G).deco("deadtree", tx + 22.5, G).deco("pumpkin", tx + 38, G);
   else a.deco("pumpkin", tx + 13, G);
   return a.L;
@@ -102,15 +102,15 @@ function bothWays(n) {
   a.lift(24.25, G, fw, shore, shore.length * 2.5).lift(dock, G, fw, shaft, shaft.length * 3.6);
   a.block(x0, U, end - x0, 2);
   a.block(c + 4, U - 2.25, 3, 0.5).block(c + 8, T, 19, 1);
-  a.spawn(10, G).key(c + 25.5, U).door(c + 42, U);
+  a.spawn(3, G).key(c + 25.5, U).door(c + 42, U);
   a.ghost(r - 12, G - 6.5, GRUMPY, { reach: 14 });
   a.ghost(x0 + 5, G - 7, GRUMPY, { reach: 13 });
   a.ghost(dock - 7, G - 18.5, GRUMPY, { reach: 10 });
   a.ghost(c + 23, U - 1.2, GRUMPY, { reach: 13 });
   if (n > 1) a.ghost(dock - 4, U - 6.5, SHY, { from: x0 + 5 });
   if (n > 2) a.ghost(c + 47, U - 5.8, SHY, { from: c + 27 });
-  a.sign(19, G, "both").sign(c + 35, U, "door");
-  a.deco("deadtree", 3, G).deco("lantern", 7, G).deco("pumpkin", r + 3, G).deco("grave", r + 7, G).deco("lantern", x0 + 1.5, U).deco("lantern", c + 39, U).deco("deadtree", c + 47, U);
+  a.sign(20, G, "both");
+  a.deco("deadtree", 3, G).deco("lantern", 7, G).deco("pumpkin", r + 3, G).deco("grave", r + 7, G).deco("lantern", x0 + 1.5, U).deco("lantern", c + 39, U).deco("deadtree", c + 48, U);
   return a.L;
 }
 
@@ -136,8 +136,8 @@ function echoAlley(n) {
   a.block(gx + 34.25, G - 1.75, 2.25, 1.75);
   a.spawn(17, G).key(tx + 2.5, top).door(n > 4 ? 26.5 : 9, G);
   for (let i = 0; i < many; i++) a.ghost(1 + i * 0.4, G - 6 - i * 1.3, ECHO, { lag: n === 1 ? 5 : 4.5, hunt: 1 });
-  a.sign(n > 4 ? 31.5 : 27, G, "echo").sign(tx - 6.8, G, n === 1 ? "push" : "tower");
-  a.deco("lantern", 1, G).deco("lantern", 12.5, G).deco("grave", 5.5, G).deco("deadtree", gx + 2, G).deco("pumpkin", gx + 24, G - 3.75).deco("lantern", tx + 10.5, G);
+  a.sign(n > 4 ? 9.5 : 29, G, "echo");
+  a.deco("lantern", 1, G).deco("grave", n > 4 ? 4 : 14, G).deco("deadtree", gx + 3.3, G).deco("pumpkin", gx + 24, G - 3.75).deco("lantern", tx + 10.5, G);
   return a.L;
 }
 
@@ -165,9 +165,9 @@ function bigOne(n) {
   a.spawn(11, G).key(end - 4, U).door(wx + 8, U);
   a.ghost(-6, G - 5, BIG, { wait: 3 + Math.max(0, n - 4) * 0.75, fast: per(n, [4.5, 4.4, 4.5, 4.6, 4.8, 5, 5, 5.2]) });
   if (n > 3) a.ghost(end - 9, U - 5.8, SHY, { from: end - 7 });
-  a.sign(20, G, "big").sign(wx - 15.5, G, "push");
-  a.deco("lantern", 25.5, G).deco("grave", 43, G).deco("pumpkin", 73.5, G).deco("deadtree", gx + 23, G).deco("lantern", wx + 5, U).deco("grave", wx + 15, U).deco("deadtree", end - 9, U);
+  a.sign(26.5, G, "big");
+  a.deco("lantern", 5, G).deco("grave", 43, G).deco("pumpkin", 73.5, G).deco("deadtree", gx + 23, G).deco("lantern", wx + 5, U).deco("grave", wx + 15, U).deco("deadtree", end - 9, U);
   return a.L;
 }
 
-export default { id: "night", name: "Lantern Night", levels: [dontBlink, stayInTheLight, bothWays, echoAlley, bigOne] };
+export default { id: "night", theme: 2, name: "Lantern Night", levels: [dontBlink, stayInTheLight, bothWays, echoAlley, bigOne] };

@@ -12,14 +12,14 @@ export const boards: BoardDef[] = PACKS.map(({ id, name }) => ({
   id,
   name,
   format: "time",
-  variants: CHAPTERS.map((c) => ({ id: c.id, name: c.name })),
+  variants: CHAPTERS.filter((c) => !c.bonus).map((c) => ({ id: c.id, name: c.name })),
 }));
 
 export type Scores = Pick<Boards, "submit">;
 
 export function saveTime(scores: Scores, chapter: number, pack: readonly BoardPlayer[], ms: number): void {
-  const variant = CHAPTERS[chapter]?.id;
+  const { id: variant, bonus } = CHAPTERS[chapter];
   const size = PACKS.find((p) => pack.length <= p.most);
-  if (!variant || !size || !pack.length || ms <= 0) return;
+  if (bonus || !size || !pack.length || ms <= 0) return;
   for (const player of pack) void scores.submit(size.id, player, Math.round(ms), { variant });
 }

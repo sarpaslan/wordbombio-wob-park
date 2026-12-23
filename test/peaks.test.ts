@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildLevel, DOG_H, DOG_W, type Level } from "../client/levels.js";
+import { buildLevel, DOG_H, DOG_W, startOf, type Frost, type Level, type Rect } from "../client/levels.js";
 import { decoProblems } from "./deco.js";
-import { clears, dogOf, lab, Pack, park, type Bot, type Moves } from "./play.js";
+import { clears, dogOf, lab, Pack, park, sids, where, type Bot, type Moves } from "./play.js";
 
-const FIRST = 15;
+const FIRST = startOf("peaks");
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
 const G1 = 26;
 
@@ -418,107 +418,231 @@ function sights(b: Bot): Sight[] {
   return out;
 }
 
-function* trek(b: Bot, goal: number, pits: [number, number][]): Moves {
-  const seat = Number(b.e.s);
-  const rope = Number(b.pack.level.leash ?? 6);
-  const long = rope > 6;
-  const shore = (x: number) => Math.min(...b.pack.level.solids.filter((s) => x >= s.x && x <= s.x + s.w).map((s) => s.y));
-  const hangs = (o: Sight | undefined, deep: number) => o && b.ground && !o.ground && o.y > b.y + deep && pits.some(([a, z]) => o.x > a - 0.9 && o.x < z + 0.9 && o.y > shore(z + 0.5) + 0.3);
-  let air = false;
-  let sure = false;
-  let fell = -1;
+const phase = (b: Bot, z: Frost) => ((b.pack.t.client(b.sid).world.tick - Number(b.pack.t.game.world.data!.at)) / 60 + z.at) % (z.period || 1);
+
+const fz = (b: Bot) => Number(b.e.fz);
+
+function* tap(b: Bot, dir: number): Moves {
+  b.move(dir);
+  while (fz(b)) {
+    b.press(true);
+    yield* b.pause(48);
+    b.press(false);
+    yield* b.pause(48);
+  }
+}
+
+function* chill(b: Bot, z: Frost, reach = z.x): Moves {
+  if (b.x < z.x - 5) yield* near(b, z.x - 3.5);
+  yield* b.wait(() => !z.period || (phase(b, z) > 0.05 && phase(b, z) + Math.max(0, reach - b.x) / 7 + 0.15 < z.on - 0.15), 20000, "the jet");
+  for (let left = 3000; !fz(b); left -= 16) {
+    if (left <= 0) throw new Error(`${b.sid} never froze at ${z.x}, at ${b.x.toFixed(2)}`);
+    b.move(1);
+    yield;
+  }
+  b.move(0);
+}
+
+function* thaw(b: Bot, x: number, on: number): Moves {
   let still = 0;
   let was = b.x;
-  let hold = 0;
-  for (let left = 90000; b.x < goal - 0.2 || !b.ground; left -= 16) {
-    if (left <= 0) throw new Error(`${b.sid} never trekked to ${goal}, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
-    const all = sights(b);
-    const front = all.find((o) => o.seat === seat + 1);
-    const back = all.find((o) => o.seat === seat - 1);
-    const pit = pits.find(([, z]) => b.x < z - (b.ground ? 0.7 : 0));
-    const leaping = long && front && pits.some(([a, z]) => front.x > a - 3.5 && front.x < z + 1);
-    const third = all.find((o) => o.seat === seat - 2);
-    const loose = !long || !back || !third || back.x - third.x + (back.vx - third.vx) * 0.8 < rope - 0.7;
-    const slack = !back || leaping || b.x - back.x < rope - 0.7;
-    const passed = front && front.x < b.x - 0.6;
-    const room = !front || (passed ? b.x - front.x < rope - 0.7 : front.x - b.x > 1.55);
-    const vx = Number(b.e.vx);
-    const brink = pit ? pit[0] - 0.15 - b.x : 99;
-    const ahead = pit ? Math.max(0, brink) + pit[1] - pit[0] + 0.7 : 0;
-    const reach = long ? rope - 0.3 - ahead + (Math.max(0, back?.vx ?? 0) * ahead) / 7 : rope - 3.4;
-    if (b.ground && !(sure && brink < (long ? (vx * vx) / 18 : vx > 3 ? 3 : 0))) sure = Boolean(pit && (!front || (passed && !all.some((o) => o.sid !== b.sid && o.x > b.x + 0.3 && o.x < pit[1] + 1.8)) || (front.ground ? front.x > pit[1] + 1.8 : long && front.x > pit[1] && front.vx > 5)) && (!back || b.x - back.x < reach) && loose);
-    const ready = sure;
-    const swapped = back && back.x > b.x - 0.6 && back.x < b.x + 1.9 && brink > 5;
-    let go = slack && room;
-    if (b.ground && brink < (ready && vx > 5 ? 0.35 : 0)) {
-      go = false;
-      if (ready || (long && vx > 4)) {
-        go = true;
-        if (vx > 3 || brink < -0.45) {
-          b.press(true);
-          air = true;
-        }
-      }
-    } else if (!b.ground) go = pit ? b.x < pit[1] + 0.35 || b.x < pit[0] : air;
-    else {
-      b.press(false);
-      if (!ready && vx * vx > 18 * brink) go = false;
-    }
-    if (b.x > goal - 0.2 - (vx * vx) / 22) go = false;
-    if (all.find((o) => o.seat === fell)?.ground) fell = -1;
-    if (long && fell < 0) fell = all.find((o) => o.seat >= seat && (o.sid === b.sid ? back?.ground && !b.ground && b.y > back.y + 1.9 : hangs(o, 1.9)))?.seat ?? -1;
-    const catcher = all.find((o) => o.seat === fell + 1);
-    if (b.ground && hangs(back, 0.6)) go = room;
-    if (fell >= 0 && !catcher?.ground) {
-      b.move(b.x > 1 ? -1 : 0);
-      yield;
-      continue;
-    }
-    still = go && b.ground && brink > 5 && Math.abs(b.x - was) < 0.02 ? still + 16 : 0;
+  yield* b.wait(() => {
+    still = Math.abs(b.x - was) < 0.005 ? still + 16 : 0;
     was = b.x;
-    if (swapped || still > 300 || hold > 0) {
-      if (hold <= 0 && b.ground) hold = 28;
-      b.press(--hold > 3);
-      go = true;
-    }
-    b.move(go ? 1 : b.ground && vx > 0.8 ? -1 : 0);
+    return b.x > x || still > 400;
+  }, 12000, `sliding past ${x}`);
+  yield* tap(b, 1);
+  for (let left = 8000; b.x < on || !b.ground; left -= 16) {
+    if (left <= 0) throw new Error(`${b.sid} never ran on to ${on}, at ${b.x.toFixed(2)}`);
+    b.move(b.x < on ? 1 : 0);
+    yield;
+  }
+  b.move(0);
+}
+
+function* amble(b: Bot, x: number): Moves {
+  const low = b.pack.level.frosts.filter((z) => z.h < 2);
+  const floor = b.pack.level.spawn!.y;
+  let still = 0;
+  let was = b.x;
+  for (let left = 25000; b.x < x || !b.ground || (riding(b) && b.x < x + 2) || b.y < floor - 0.2; left -= 16) {
+    if (left <= 0) throw new Error(`${b.sid} never got to ${x}, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
+    if (fz(b)) yield* tap(b, 1);
+    const jet = low.some((z) => b.x > z.x - 1.2 && b.x < z.x + z.w);
+    still = Math.abs(b.x - was) < 0.02 ? still + 16 : 0;
+    was = b.x;
+    if (still > 160 && b.ground && !jet && !riding(b) && x - b.x < 13 && sights(b).some((o) => o.sid !== b.sid && o.x - b.x > 1 && o.x - b.x < 1.8 && Math.abs(o.y - b.y) < 0.3)) break;
+    b.press(jet || (still > 240 && still < 500));
+    if (still > 900) still = 0;
+    b.move(b.ground && riding(b) && x - b.x < 13 ? -1 : b.x < x || b.y < floor - 0.2 ? 1 : 0);
+    yield;
+  }
+  b.press(false);
+  b.move(0);
+  if (b.x < x + 1) return;
+  yield* tap(b, -1);
+  yield* near(b, x, 0.4);
+}
+
+function* cross(b: Bot, pond: Rect): Moves {
+  const over = pond.x + pond.w;
+  const floor = b.pack.level.spawn!.y;
+  let hold = 0;
+  let sure = false;
+  for (let left = 20000; b.x < over + 0.4 || !b.ground || (b.x < over + 3 && b.y < floor - 0.2); left -= 16) {
+    if (left <= 0) throw new Error(`${b.sid} never got over the pond, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
+    const raft = b.ground && b.y > floor + 0.2;
+    if (raft) sure = true;
+    if (b.ground && (raft || !riding(b)) && hold < -60 && (raft ? b.x > over - 1.5 : b.x > pond.x + 0.2 && b.x < pond.x + 1)) hold = 400;
+    b.press(hold > 0);
+    hold -= 16;
+    const stuck = b.ground && !raft && riding(b) && b.x > pond.x - 3 && b.x < pond.x + 1.6;
+    b.move(stuck ? -1 : b.ground || sure || b.x > over - 0.7 ? 1 : b.x < over - 1 ? 1 : 0);
     yield;
   }
   b.press(false);
   b.move(0);
 }
 
-function heave(p: Pack, bySeat: Bot[], floor: number, edge: number, lip: number): void {
-  const up = (b: Bot) => b.ground && b.y < floor + 0.1;
-  p.play(...bySeat.map(function* (b, i): Moves {
-    const right = bySeat[i - 1];
-    for (let left = 40000; !bySeat.every(up); left -= 16) {
-      if (left <= 0) throw new Error(`${b.sid} never got everybody up, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
-      if (!up(b)) b.move(b.y > lip + 1.3 || (b.x < edge + 0.8 && b.y > floor + 0.1) ? 1 : 0);
-      else b.move(!right || !up(right) || right.x - b.x < 1.7 ? -1 : 0);
-      yield;
-    }
-    b.move(0);
-  }));
+function* shuffle(b: Bot, ahead: Bot | undefined, z: Frost, past: number): Moves {
+  if (!ahead) return;
+  for (let left = 90000; !ahead.home && (seen(b, ahead)?.x ?? 999) < past; left -= 16) {
+    if (left <= 0) throw new Error(`${b.sid} waited in line at ${b.x.toFixed(2)}`);
+    b.move(b.x < z.x - 3.5 && (seen(b, ahead)?.x ?? 999) - b.x > 1.9 ? 1 : 0);
+    yield;
+  }
 }
 
-function climb(p: Pack, wall: number, top: number): void {
-  const up = (b: Bot) => b.ground && b.y < top + 0.1;
-  p.play(...p.bots.map(function* (b): Moves {
-    const seat = Number(b.e.s);
-    const mates = p.bots.filter((o) => Math.abs(Number(o.e.s) - seat) === 1);
-    for (let left = 40000; !p.bots.every(up); left -= 16) {
-      if (left <= 0) throw new Error(`${b.sid} never got everybody up the wall, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
-      if (up(b)) b.move(b.x < wall + 6.5 && mates.some((o) => !up(o)) || p.bots.some((o) => o !== b && up(o) && o.x < b.x && b.x - o.x < 1.7) ? 1 : 0);
-      else {
-        b.move(1);
-        const pulled = mates.some((o) => up(o) && o.x > wall + 3);
-        b.press(pulled && left % 640 < 320);
+function* sled(b: Bot, z: Frost, goal: number, ahead?: Bot): Moves {
+  yield* shuffle(b, ahead, z, z.x + 2);
+  const far = b.pack.level.spikes.find((s) => s.x > z.x && s.x < z.x + 9);
+  yield* chill(b, z);
+  yield* thaw(b, far ? far.x + far.w + 0.6 : z.x + z.w + 1, goal);
+}
+
+function ferry(p: Pack, pond: Rect, z: Frost): void {
+  const over = pond.x + pond.w;
+  const [cold, ...crew] = lead(p);
+  p.play(chill(cold, z));
+  if (!crew.length) {
+    p.play(thaw(cold, over - 1.2, over + 1));
+    p.play(amble(cold, p.level.frosts[4].x - 1.6));
+    return;
+  }
+  const pass = function* (b: Bot): Moves {
+    if (b.x < z.x - 5) yield* near(b, z.x - 0.9);
+    yield* b.wait(() => phase(b, z) > z.on - Math.max(0, z.x - b.x - 1) / 7 && phase(b, z) < z.period - 0.5 - (z.x - b.x) / 7, 20000, "the jet to rest");
+    for (let left = 9000; b.x < z.x + z.w + 0.6 || fz(b); left -= 16) {
+      if (left <= 0) throw new Error(`${b.sid} never got past the jet, at ${b.x.toFixed(2)}`);
+      if (fz(b)) yield* tap(b, 1);
+      b.move(1);
+      yield;
+    }
+  };
+  p.play(cold.wait(() => Number(cold.e.mv) === 0, 5000, "the cube to stop"));
+  p.play(function* (): Moves {
+    yield* pass(crew[0]);
+    yield* until(crew[0], 1, () => cold.x > pond.x - 0.4, "the push", 9000);
+    crew[0].move(0);
+  }());
+  p.play(...crew.map(function* (b, i): Moves {
+    if (!i) return;
+    if (i > 1) yield* shuffle(b, crew[i - 1], z, z.x - 0.5);
+    yield* pass(b);
+    yield* near(b, pond.x - 2.6 - i * 1.6, 0.3);
+  }));
+  p.play(cold.wait(() => cold.x > over - 1, 14000, "the ferry"));
+  p.play(...crew.map(function* (b, i): Moves {
+    if (i) yield* b.wait(() => (seen(b, crew[i - 1])?.x ?? 0) > over + 0.4, 60000, "its turn");
+    yield* cross(b, pond);
+    yield* amble(b, b.pack.level.frosts[4].x - 1.6 - i * 1.6);
+  }));
+  p.play(function* (): Moves {
+    yield* tap(cold, 1);
+    yield* cold.wait(() => cold.ground && cold.x > over, 4000, "the bank");
+    cold.move(0);
+    yield* amble(cold, p.level.frosts[4].x - 1.6 - crew.length * 1.6);
+  }());
+}
+
+function pupsicle(p: Pack): void {
+  const L = p.level;
+  const [first, slide, dip, , low, , last] = L.frosts;
+  const pond = L.water[0];
+  const door = L.door!;
+  const field = L.spikes[1];
+  const high = Math.min(p.bots.length, 3);
+  let line = lead(p);
+  p.play(...line.map(function* (b, i): Moves {
+    yield* sled(b, first, slide.x - 2 - i * 1.6, line[i - 1]);
+  }));
+  line = lead(p);
+  p.play(...line.map(function* (b, i): Moves {
+    yield* sled(b, slide, dip.x - 1.5 - i * 1.6, line[i - 1]);
+  }));
+  ferry(p, pond, dip);
+  p.play(...lead(p).map((b, i) => row(b, low.x - 1.6 - i * 1.6, 20)));
+  const key = L.key!.x + 0.5;
+  if (high === 1) {
+    const [b] = p.bots;
+    p.play(function* (): Moves {
+      yield* chill(b, low);
+      yield* b.wait(() => b.x > key - 4.5, 4000, "the key ahead");
+      for (let k = 0; k < 4; k++) {
+        yield* b.jump(32);
+      }
+      yield* b.wait(() => b.x > key - 2, 4000, "the key");
+      yield* tap(b, 1);
+      yield* amble(b, last.x - 2);
+    }());
+  } else {
+    const crowd = lead(p).slice(0, p.bots.length - high);
+    p.play(...crowd.map(function* (b, i): Moves {
+      yield* sled(b, low, field.x + field.w + 1.2, crowd[i - 1]);
+      yield* amble(b, last.x - 2 - i * 1.6);
+    }));
+    const tower = stack(p, high, low.x - 2, p.bots.filter((b) => !crowd.includes(b)));
+    const top = tower[high - 1];
+    p.play(chill(tower[0], low), function* (): Moves {
+      yield* top.wait(() => top.x > key - 2.6, 20000, "the key ahead");
+      top.press(true);
+      top.move(1);
+      yield* top.wait(() => holder(p) === top, 1500, "the key");
+      top.press(false);
+      top.move(0);
+    }());
+    p.play(tower[0].wait(() => tower[0].x > field.x + field.w + 0.8, 6000, "the far side"));
+    p.play(tap(tower[0], 0));
+    p.idle(900);
+    p.play(...[...tower].reverse().map((b, i) => amble(b, last.x - 2 - (crowd.length + i) * 1.6)));
+  }
+  assert.ok(holder(p), "the key came along");
+  const chief = holder(p)!;
+  line = lead(p);
+  p.play(...line.map(function* (b, i): Moves {
+    yield* shuffle(b, line[i - 1], last, last.x + 2);
+    yield* chill(b, last);
+    let still = 0;
+    let was = b.x;
+    for (let left = 60000; !b.home; left -= 16) {
+      if (left <= 0) throw new Error(`${b.sid} never got in the doghouse, at ${b.x.toFixed(2)}`);
+      const open = b === chief || Number(p.all("door")[0].op) > 0;
+      still = Math.abs(b.x - was) < 0.02 ? still + 16 : 0;
+      was = b.x;
+      const goal = open ? door.x + 1 : door.x + 3.6 + (line.length - i) * 1.55;
+      const off = Math.abs(goal - b.x) < 0.3 ? 0 : Math.sign(goal - b.x);
+      if (fz(b)) {
+        b.move(0);
+        if (b.x > last.x + 13.2 && (still > 160 || b.x > door.x + (open ? 2.5 : -3))) yield* tap(b, off);
+      } else {
+        b.move(off);
+        b.press(off !== 0 && still > 160 && still < 500);
+        if (still > 900) still = 0;
       }
       yield;
     }
-    b.move(0);
     b.press(false);
+    b.move(0);
   }));
 }
 
@@ -543,103 +667,6 @@ function together(p: Pack): void {
     b.move(0);
     b.press(false);
   }));
-}
-
-function scale(p: Pack, bySeat: Bot[], wall: number, top: number, high: number): void {
-  const tower = bySeat.slice(0, high);
-  for (let i = 1; i < high; i++) p.play(board(tower[i - 1], tower[i]));
-  const base = tower[high - 1];
-  p.play(near(base, wall - 1), ...bySeat.slice(high).map((b, i) => near(b, wall - 2.7 - i * 1.6)));
-  const up = () => tower[0].ground && tower[0].y < top + 0.1;
-  for (let tries = 0; tries < 6 && !up(); tries++) {
-    if (tries) for (let i = high - 1; i > 0; i--) p.play(board(tower[i - 1], tower[i]));
-    p.play(function* (): Moves {
-      const b = tower[0];
-      b.press(true);
-      for (let ms = 0; ms < 1600 && !up(); ms += 16) {
-        b.move(1);
-        if (ms > 700) b.press(false);
-        yield;
-      }
-      b.press(false);
-      b.move(0);
-      yield;
-    }());
-  }
-  climb(p, wall, top);
-}
-
-function* shove(b: Bot, crate: number, x: number): Moves {
-  const c = b.pack.all("crate")[crate];
-  yield* until(b, 1, () => c.x >= x, "the step in place");
-  b.move(0);
-  yield* b.pause(200);
-}
-
-function dangle(p: Pack, deep = Math.floor(p.bots.length / 2)): void {
-  const L = p.level;
-  const n = p.bots.length;
-  const S = L.spawn!.y;
-  const G = S - 3.5;
-  const wells = L.spikes.filter((s) => s.y > S + 3);
-  const e = wells.find((s) => s.w === 9)!.x;
-  const rise = Math.min(...L.solids.filter((s) => s.ground && s.y === G).map((s) => s.x));
-  const wall = L.solids.find((s) => s.ground && s.y < G)!.x;
-  const top = L.solids.find((s) => s.ground && s.y < G)!.y;
-  const early: [number, number][] = [[20, 23], [28, 31]];
-  if (n === 1) {
-    const [a] = p.bots;
-    p.play((function* (): Moves {
-      yield* leap(a, 20, 25);
-      yield* leap(a, 28, 34);
-      yield* shove(a, 0, rise - 2.1);
-      yield* a.hop(rise - 1);
-      yield* a.hop(rise + 1.5);
-      yield* march(a, e - 0.4);
-      yield* a.hop(e + 3.6);
-      yield* near(a, e + 1.5);
-      yield* a.wait(() => a.ground && holder(p) === a, 3000, "the shelf");
-      yield* a.wait(() => p.all("crumb").every((c) => c.st === 0), 8000, "the crumbs to come back");
-      yield* near(a, e + 1.9);
-      for (const x of [e + 3.9, e + 6.9, e + 10.5]) yield* a.hop(x);
-      const q = e + 17;
-      for (const [x, to] of [[q, q + 4.5], [q + 5.5, q + 9.5], [q + 10.5, q + 14.5], [q + 15.5, q + 19.5], [q + 20.5, q + 27]]) yield* leap(a, x, to);
-      yield* shove(a, 1, wall - 2.1);
-      yield* a.hop(wall - 1);
-      yield* a.hop(wall + 1.5);
-      yield* home(a);
-    })());
-    return;
-  }
-  const bySeat = [...p.bots].sort((a, b) => Number(b.e.s) - Number(a.e.s));
-  p.play(...bySeat.map((b, i) => trek(b, rise - 1 - i * 1.7, early)));
-  scale(p, bySeat, rise, G, 2);
-  p.play(...bySeat.map((b, i) => trek(b, e - 1.2 - i * 1.7, [])));
-  for (const [i, b] of bySeat.slice(0, deep).entries()) {
-    p.play(until(b, 1, () => b.x > e + 0.8, "the edge"), near(bySeat[i + 1], e - 1));
-    p.play(near(bySeat[i + 1], e - 1));
-    p.play(until(b, -1, () => b.x < e + 0.8, "the wall"));
-    b.move(0);
-    p.idle(500);
-  }
-  const low = bySeat[0];
-  if (deep < Math.floor(n / 2)) {
-    if (deep) {
-      low.move(-1);
-      p.idle(2500);
-    }
-    assert.ok(!holder(p), `the key takes more than ${deep} on the leash`);
-    return;
-  }
-  p.play(until(low, -1, () => holder(p) === low, "the key under the lip", 6000));
-  p.play(until(low, 1, () => low.x > e + 0.8, "a clear way up", 6000));
-  low.move(0);
-  const over = L.solids.find((s) => s.x === e - 4 && s.y === G && !s.ground)!;
-  heave(p, bySeat, G, e, over.y + over.h);
-  p.idle(300);
-  p.play(...bySeat.map((b, i) => trek(b, wall - 1 - i * 1.7, [[e, e + 2.6], [e + 6.4, e + 9]])));
-  scale(p, bySeat, wall, top, Math.min(3, n));
-  together(p);
 }
 
 function* soar(b: Bot, x: number, y: number, x1: number): Moves {
@@ -732,41 +759,62 @@ function updraft(p: Pack): void {
   together(p);
 }
 
+function* dash(b: Bot, x: number, pits: { x: number; w: number }[]): Moves {
+  let hold = 0;
+  let still = 0;
+  let was = b.x;
+  for (let left = 40000; b.x < x || !b.ground; left -= 16) {
+    if (left <= 0) throw new Error(`${b.sid} never got to ${x}, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
+    const pit = pits.find((z) => b.x > z.x - 0.7 && b.x < z.x + 0.7);
+    still = Math.abs(b.x - was) < 0.02 ? still + 16 : 0;
+    was = b.x;
+    if (b.ground && hold < -60 && ((pit && !riding(b)) || still > 200)) hold = 400;
+    b.press(hold > 0);
+    hold -= 16;
+    b.move(b.x > x ? 0 : pit && b.ground && riding(b) ? -1 : 1);
+    yield;
+  }
+  b.press(false);
+  b.move(0);
+}
+
 function avalanche(p: Pack): void {
   const L = p.level;
   const n = p.bots.length;
   const vent = L.winds[0];
   const e = vent.x - 1.5;
-  const spec = L.crates[0];
-  const pit = spec.x + 13;
-  const key = L.key!.x + 0.5;
   const crate = p.all("crate")[0];
-  const bySeat = [...p.bots].sort((a, b) => Number(b.e.s) - Number(a.e.s));
-  const down: [number, number][] = [[22, 25], [40, 43], [60, 63]];
-  p.play(...bySeat.map((b, i) => trek(b, key + (n > 1 ? 1.2 : 0.2) - i * 1.7, down)));
-  if (n > 1) p.play(board(bySeat[0], bySeat[1]));
-  p.play(bySeat[0].hop(key + 0.5));
-  assert.ok(holder(p), "the key");
-  p.play(...bySeat.map(function* (b, i): Moves {
-    yield* b.pause(i * 90);
-    if (Number(crate.st) !== 3) yield* until(b, 1, () => Number(crate.st) === 3, "the crate over the pit");
+  const jet = L.frosts[0];
+  const bed = L.spikes[4];
+  const key = L.key!.x + 0.5;
+  const pits = L.spikes.slice(0, 3);
+  let line = lead(p);
+  p.play(...line.map(function* (b, i): Moves {
+    yield* b.pause(i * 330);
+    yield* dash(b, key + 1.4 - i * 1.7, pits);
+    yield* near(b, key + (n > 1 ? 1.4 : 0.2) - i * 1.7, 0.3);
   }));
-  for (const b of p.bots) b.move(0);
-  p.idle(300);
-  const after = lead(p);
-  const seats = [...after].sort((a, b) => Number(b.e.s) - Number(a.e.s));
+  if (n > 1) p.play(board(line[1], line[0]));
+  p.play(line[n > 1 ? 1 : 0].hop(key + 0.3));
+  assert.ok(holder(p), "the key");
+  p.play(...p.bots.map((b) => until(b, 1, () => Number(crate.st) === 3, "the crate over the pit")));
   const top = vent.y + 2.5;
   let up = 0;
-  p.play(...seats.map(function* (b, i): Moves {
-    yield* trek(b, e - 1.5 - i * 1.6, [[pit + 24, pit + 27]]);
-    for (let left = 40000; left > 0; left -= 16) {
-      const all = sights(b);
-      const front = all.find((o) => o.seat === Number(b.e.s) + 1);
-      const back = all.find((o) => o.seat === Number(b.e.s) - 1);
-      if ((!front || front.x > e + 3) && (!back || back.x > e - 5)) break;
-      b.move(b.x < e - 1.5 && (!front || front.x - b.x > 1.7) ? 1 : 0);
-      yield;
-    }
+  line = lead(p);
+  p.play(...line.map(function* (b, i): Moves {
+    if (i) yield* b.wait(() => {
+      const gap = (seen(b, line[i - 1])?.x ?? 999) - b.x;
+      b.move(gap > 1.9 || gap < -0.5 ? 1 : 0);
+      return gap > 3 || gap < -0.5 || fz(b) > 0;
+    }, 30000, "some room");
+    yield* until(b, 1, () => fz(b) > 0, "the jet");
+    b.move(0);
+    yield* thaw(b, bed.x + bed.w + 0.6, bed.x + bed.w + 1);
+    if (i) yield* b.wait(() => {
+      const ahead = seen(b, line[i - 1])?.x ?? 999;
+      b.move(b.x < e - 1.5 && ahead - b.x > 1.7 ? 1 : 0);
+      return ahead > e + 3;
+    }, 20000, "the updraft");
     for (let left = 15000; !(b.ground && b.x > e + 10.3 && b.y < top + 0.1); left -= 16) {
       if (left <= 0) throw new Error(`${b.sid} never got over the ravine, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
       const inside = b.x > vent.x + 1 && b.x < vent.x + vent.w;
@@ -822,20 +870,78 @@ describe("4-2 Hold On Tight", () => {
   });
 });
 
-describe("4-3 On the Leash", () => {
-  for (const n of COUNTS) it(`clears with ${n}`, () => run(2, n, dangle));
-  for (const n of [2, 4, 8]) it(`clears at 300 ms with ${n}`, () => run(2, n, dangle, { lag: 300, jitter: 40 }));
-  for (const n of COUNTS) it(n === 1 ? "needs the crumbs to get back up" : `needs everybody it asks for on the leash with ${n}`, () => {
-    if (n > 1) {
-      dangle(new Pack(park(n, { lv: FIRST + 2 }), n), Math.floor(n / 2) - 1);
-      return;
+describe("4-3 Pupsicle", () => {
+  for (const n of COUNTS) it(`clears with ${n}`, () => run(2, n, pupsicle));
+  for (const n of COUNTS) it(`clears at 300 ms with ${n}`, () => run(2, n, pupsicle, { lag: 300, jitter: 40 }));
+  for (const n of COUNTS) it(`has no way over the spikes on foot with ${n}`, () => {
+    for (const bed of build(2, n).spikes) {
+      const p = from(2, n, bed.x - 9, 20, 1, (L) => { L.frosts = []; });
+      fails(p, /died of spikes/, leap(p.bots[0], bed.x - 0.4, bed.x + bed.w + 2));
+      assert.ok(p.bots[0].x < bed.x + bed.w - 1, `${p.bots[0].x}`);
     }
-    const e = build(2, 1).spikes.find((s) => s.w === 9)!.x;
-    const p = from(2, 1, e - 5, 16, 1, (L) => { L.crumbs = []; });
-    const [b] = p.bots;
-    p.play(near(b, e + 0.85));
-    p.play(b.wait(() => b.ground && holder(p) === b, 3000, "the shelf"));
-    fails(p, /died of spikes/, b.hop(e + 5));
+  });
+  for (const n of COUNTS) it(`has no way over the pond without a cube with ${n}`, () => {
+    const [pond] = build(2, n).water;
+    const p = from(2, n, pond.x - 9, 20, 1, (L) => { L.frosts = []; });
+    fails(p, /died of water/, leap(p.bots[0], pond.x, pond.x + pond.w + 2));
+  });
+  for (const n of COUNTS.slice(1)) it(`needs a push to reach the pond with ${n}`, () => {
+    const { frosts, water } = build(2, n);
+    const p = from(2, n, frosts[2].x - 10, 20, 1);
+    p.play(chill(p.bots[0], frosts[2]));
+    p.idle(4000);
+    assert.equal(fz(p.bots[0]), 5);
+    assert.ok(p.bots[0].x < water[0].x - DOG_W, `${p.bots[0].x}`);
+  });
+  for (const n of COUNTS.slice(1)) it(`hangs the key too high for one dog fewer with ${n}`, () => {
+    const { key } = build(2, n);
+    const high = Math.min(n - 1, 2);
+    const p = from(2, n, key!.x - 17, 20, high, (L) => {
+      L.spikes = [];
+      L.frosts = [{ ...L.frosts[3], x: key!.x - 3, period: 0 }];
+    });
+    const tower = stack(p, high, key!.x - 13);
+    const top = tower[high - 1];
+    p.play(chill(tower[0], p.level.frosts[0]), top.wait(() => top.x > key!.x - 1.6, 9000, "the key ahead"));
+    if (high > 1) p.play(top.jump());
+    p.play(tap(tower[0], 1));
+    p.idle(1500);
+    assert.ok(!holder(p));
+  });
+});
+
+describe("a pack that freezes in a heap", () => {
+  for (const n of [2, 4]) for (const lag of [80, 250]) it(`slides on at a dog's pace and comes apart with ${n} at ${lag} ms`, () => {
+    let seed = 77 + n * 31 + lag;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let go = 0; go < 96 / n; go++) {
+      const t = park(n, { lv: FIRST + 2, lag });
+      const starts = sids(n).map(() => 200 + rnd() * 2600);
+      const heap = rnd() < 0.5;
+      const hops = sids(n).map(() => rnd() * 1500);
+      const inside = new Map<string, number>();
+      for (let ms = 0; ms < 8000; ms += 16) {
+        sids(n).forEach((sid, i) => {
+          const { input } = t.client(sid).world;
+          const runs = ms > (heap ? starts[0] + i * 60 : starts[i]);
+          input.set("move", runs ? 1 : 0);
+          input.set("jump", runs && (ms - starts[0] + hops[i]) % 1500 < 250);
+        });
+        t.advance(16);
+        const dogs = t.game.world.all("dog");
+        if (dogs.some((d) => d.dd)) break;
+        const cubes = dogs.filter((d) => d.fz).map((d) => ({ d, at: where(t, d) }));
+        for (const { d } of cubes) assert.ok(Math.abs(Number(d.vx)) < 9, `run ${go} shot off at ${d.vx}`);
+        for (const a of cubes) for (const b of cubes) {
+          if (a.d.id >= b.d.id) continue;
+          const pair = `${a.d.id}:${b.d.id}`;
+          const deep = Math.abs(a.at.x - b.at.x) < 0.9 && Math.abs(a.at.y - b.at.y) < 0.6;
+          const long = deep ? (inside.get(pair) ?? 0) + 16 : 0;
+          inside.set(pair, long);
+          assert.ok(long < 600, `run ${go} left two cubes inside each other`);
+        }
+      }
+    }
   });
 });
 
@@ -856,6 +962,19 @@ describe("4-4 Updraft", () => {
 describe("4-5 Avalanche", () => {
   for (const n of COUNTS) it(`clears with ${n}`, () => run(4, n, avalanche));
   for (const n of COUNTS) it(`clears at 300 ms with ${n}`, () => run(4, n, avalanche, { lag: 300, jitter: 40 }));
+  for (const n of COUNTS) it(`needs the crate and the jet with ${n}`, () => {
+    const { crates, spikes } = build(4, n);
+    for (const bed of spikes.slice(3)) {
+      const p = from(4, n, bed.x - 9, 18.5, 1, (L) => { L.frosts = []; L.crates = []; });
+      fails(p, /died of spikes/, leap(p.bots[0], bed.x - 0.4, bed.x + bed.w + 2));
+    }
+    if (n < 2) return;
+    const crew = Math.min(n, 4) - 1;
+    const p = from(4, n, crates[0].x - 3 - crew, 18.5, crew);
+    for (const b of p.bots) b.move(1);
+    p.idle(4000);
+    assert.equal(p.all("crate")[0].x, crates[0].x);
+  });
   for (const n of COUNTS) it(`rolls over a pack that waits with ${n}`, () => {
     const p = new Pack(park(n, { lv: FIRST + 4 }), n);
     p.idle(13000);

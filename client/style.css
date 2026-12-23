@@ -41,6 +41,10 @@ body {
   gap: 10px;
 }
 
+.run #pad .move {
+  visibility: hidden;
+}
+
 #pad button {
   pointer-events: auto;
   width: 76px;

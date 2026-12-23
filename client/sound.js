@@ -24,7 +24,6 @@ const FILES = {
   crack: ["crack_a", "crack_b"],
   crumble: ["crumble"],
   gust: ["gust"],
-  leash: ["leash"],
   stomp: ["stomp_a", "stomp_b"],
   fuse: ["fuse"],
   tock: ["tock"],
@@ -41,17 +40,26 @@ const FILES = {
   ghost_big: ["ghost_big"],
   lamp: ["lamp"],
   rumble: ["rumble"],
+  drum: ["drum"],
+  burst: ["burst"],
+  bubble: ["bubble"],
+  pop: ["pop"],
+  shove: ["shove"],
+  freeze: ["freeze"],
+  chip: ["chip"],
+  thaw: ["thaw"],
 };
 
 const GAIN = {
   jump: 0.089, land: 0.108, boop: 0.05, push: 0.034, thud: 0.138, key: 0.085, unlock: 0.092, enter: 0.065, plate_on: 0.079, plate_off: 0.081,
   gate: 0.105, spring: 0.073, oops: 0.126, tick: 0.105, vote: 0.079, clear: 0.08, chapter: 0.082, finish: 0.079,
-  latch: 0.053, heave: 0.072, strain: 0.043, creak: 0.045, crack: 0.1, crumble: 0.078, gust: 0.056, leash: 0.105, stomp: 0.071, fuse: 0.025, tock: 0.093,
+  latch: 0.053, heave: 0.072, strain: 0.043, creak: 0.045, crack: 0.1, crumble: 0.078, gust: 0.056, stomp: 0.071, fuse: 0.025, tock: 0.093,
   pass: 0.085, plant: 0.1, blast: 0.145, letter_ok: 0.072, letter_bad: 0.093, word: 0.089, flip: 0.052, portal: 0.063, ghost_wake: 0.073, ghost_shy: 0.05,
   ghost_big: 0.087, lamp: 0.064, rumble: 0.061,
+  drum: 0.11, burst: 0.11, bubble: 0.09, pop: 0.13, shove: 0.12, freeze: 0.07, chip: 0.12, thaw: 0.075,
 };
 
-const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40, strain: 420, creak: 700, crack: 120, gust: 500, leash: 260, stomp: 90, flip: 70, ghost_shy: 400, ghost_big: 1500, latch: 70 };
+const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40, strain: 420, creak: 700, crack: 120, gust: 500, stomp: 90, flip: 70, ghost_shy: 400, ghost_big: 1500, latch: 70 };
 
 const LOOPS = { fuse: [0.25, 2.85], rumble: [0.25, 3.85] };
 const MUSIC = {
@@ -112,6 +120,31 @@ export function initSound() {
 }
 
 const awake = () => audio && started && audio.state === "running";
+const line = { audio: null, master: null };
+
+export function bus() {
+  if (!awake()) return null;
+  line.audio = audio;
+  line.master = master;
+  return line;
+}
+
+export function maker() {
+  initSound();
+  return audio;
+}
+
+export function effect(name, gain, rate, at) {
+  const buf = buffers.get(FILES[name][0]);
+  if (!buf) return;
+  const src = audio.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = audio.createGain();
+  g.gain.value = (GAIN[name] || 0.09) * gain;
+  src.connect(g).connect(master);
+  src.start(at);
+}
 
 export function sfx(name, gain = 1, rate = 1, pick = -1, from = 0) {
   if (gain <= 0.01 || !awake()) return null;
@@ -197,7 +230,7 @@ export function playMusic(id) {
   const was = song;
   song = id;
   try {
-    if (was) {
+    if (MUSIC[was]) {
       wb.playLoop(fileOf(was), { volume: 0, fade: FADE });
       setTimeout(() => {
         if (song !== was) wb.stopLoop(fileOf(was));

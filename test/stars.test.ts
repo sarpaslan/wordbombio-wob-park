@@ -1,12 +1,12 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, DOG_W, PHYS } from "../client/levels.js";
+import { DOG_H, DOG_W, PHYS, startOf } from "../client/levels.js";
 import { chaseAt, clockOf, pathAt, stompAt } from "../client/world.js";
 import { clears, dogOf, noErrors, Pack, park, where, type Bot, type Moves } from "./play.js";
 
 afterEach(noErrors);
 
-const STARS = 25;
+const STARS = startOf("stars");
 const spot = { x: 0, y: 0 };
 const clocks = new WeakMap<Bot, () => number>();
 const clockFor = (b: Bot) => clockOf(b.pack.t.game.world.data, clocks.get(b)?.() ?? b.pack.t.game.world.tick);
