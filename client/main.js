@@ -46,6 +46,7 @@ let nextArt = 0;
 let away = false;
 let calmTill = 0;
 let asked = "";
+const told = new Set();
 
 function measure() {
   resize(pad);
@@ -559,13 +560,26 @@ function drawPark(dt, now) {
 }
 
 function frame(now) {
+  requestAnimationFrame(frame);
+  try {
+    draw(now);
+  } catch (e) {
+    g.reset();
+    g.imageSmoothingEnabled = false;
+    const text = String((e && e.stack) || e);
+    if (told.has(text)) return;
+    told.add(text);
+    console.error(e);
+  }
+}
+
+function draw(now) {
   const dt = lastNow ? Math.min(100, now - lastNow) : 16;
   lastNow = now;
   clearNames();
   world.update(now);
   compose(dt, now);
   const L = P.L;
-  requestAnimationFrame(frame);
   if (!L || !P.data) {
     g.fillStyle = "#1d1f33";
     g.fillRect(0, 0, V.cw, V.ch);
