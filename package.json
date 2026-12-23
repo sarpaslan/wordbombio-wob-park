@@ -16,7 +16,7 @@
     "preview": "wordbomb preview client --host preview.js"
   },
   "dependencies": {
-    "@wordbombio/sdk": "^5.11.0",
+    "@wordbombio/sdk": "^5.12.0",
     "tsx": "^4.19.2"
   },
   "devDependencies": {
