@@ -396,7 +396,7 @@ function buttons() {
 
 function focusHint() {
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const show = () => hint.classList.toggle("on", fine && !document.hasFocus() && !(wb.chat && wb.chat.focused) && !!wb.started);
+  const show = () => hint.classList.toggle("on", fine && !document.hasFocus() && !(wb.chat && wb.chat.focused) && !!wb.started && !(wb.me && wb.me.spectating));
   window.addEventListener("focus", show);
   window.addEventListener("blur", show);
   window.addEventListener("pointerdown", () => {
