@@ -22,40 +22,22 @@ function start(a, n, to, top) {
 
 function helloPark(n) {
   const row = by(n, [4, 4, 5, 5, 5, 6, 6, 6]);
-  const U = 16;
-  const T = 7;
-  const B = 31;
-  const e = 49 + row * 6;
-  const w = e + 16;
-  const a = level("Hello, Park", w, 37);
-  a.block(0, U, 28, T).block(28, U - 2, 7, T + 2).block(35, U, 6, T).block(41, U + DITCH, 3.5, T - DITCH).block(44.5, U, 7.5, T);
-  a.block(52, U + DITCH, e - 52, T - DITCH).block(e, U, 9, T);
-  a.button(1, U).sign(17, U, "jump").sign(23.9, U, "goal").sign(48, U, "dont").sign(e + 5.5, U, "lift");
-  press(a, 42, U + DITCH);
+  const U = 24;
+  const e = 45 + row * 6;
+  const w = e + 41.5;
+  const a = level("Hello, Park", w, 34);
+  a.ground(0, 26, U).ground(26, 32, U - 2).ground(32, 38, U).ground(38, 41.5, U + DITCH).ground(41.5, 48, U);
+  a.ground(48, e, U + DITCH).ground(e, e + 9, U).ground(e + 9, e + 14, U - 5).ground(e + 14, e + 18.5, U);
+  a.water(e + 18.5, e + 21, U + 1).ground(e + 21, w, U);
+  a.button(1, U).sign(16, U, "jump").sign(22.5, U, "goal").sign(44.75, U, "dont").sign(e + 3.5, U, "spring").sign(e + 24.8, U, "door").button(w - 2.5, U, -1);
+  press(a, 39, U + DITCH);
   for (let i = 0; i < row; i++) {
-    press(a, 52.75 + i * 6, U + DITCH);
-    if (i) a.plank(49 + i * 6, U, 3);
+    press(a, 48.75 + i * 6, U + DITCH);
+    if (i) a.plank(44.75 + i * 6, U, 3.5);
   }
-  a.lift(e + 9.5, U, 6, [[0, 0], [0, 0], [0, B - U], [0, B - U], [0, 0]], 12);
+  a.spring(e + 6.5, U).key(e + 12, U - 5).door(e + 30, U).spawn(9, U);
 
-  const k = w - 18;
-  a.ground(k + 5, w, B).ground(k, k + 5, B - 5).spring(k + 5.5, B).key(k + 1.5, B - 5);
-  a.ground(k - 6, k, B).water(k - 9, k - 6, B + 1).ground(k - 13, k - 9, B).water(k - 16, k - 13, B + 1);
-  let x = 0;
-  for (let i = 0; i < row - 2; i++) {
-    const d = 22 + i * 10;
-    a.ground(x, d, B).ground(d, d + 3.5, B + DITCH);
-    press(a, d + 1, B + DITCH);
-    x = d + 3.5;
-  }
-  a.ground(x, k - 16, B);
-  a.button(1, B).door(9, B).sign(18, B, "door").sign(k + 10.5, B, "spring");
-  a.spawn(9, U);
-
-  a.deco("tree", 10, U).deco("bush", 31.5, U - 2).deco("flowers", 38, U);
-  a.deco("tree", 28.5, B).deco("bush", 38.5, B).deco("flowers", k - 11, B).deco("fence", k - 3, B);
-  if (row > 4) a.deco("sunflowers", 48.5, B);
-  if (row > 5) a.deco("tree", 57, B);
+  a.deco("tree", 10, U).deco("bush", 29, U - 2).deco("flowers", 35, U).deco("fence", e + 16.25, U);
   return a.L;
 }
 

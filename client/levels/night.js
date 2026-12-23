@@ -135,7 +135,7 @@ function echoAlley(n) {
   if (n === 1) a.step(43, G).step(tx - 5, G);
   a.block(gx + 34.25, G - 1.75, 2.25, 1.75);
   a.spawn(17, G).key(tx + 2.5, top).door(n > 4 ? 26.5 : 9, G);
-  for (let i = 0; i < many; i++) a.ghost(1 + i * 0.4, G - 6 - i * 1.3, ECHO, { lag: n === 1 ? 5 : 4.5, hunt: 1 });
+  for (let i = 0; i < many; i++) a.ghost(1 + i * 0.4, G - 6 - i * 1.3, ECHO, { lag: per(n, [5, 4.5, 5.5, 6, 6.5, 7, 7.5, 8]), hunt: 1 });
   a.sign(n > 4 ? 9.5 : 29, G, "echo");
   a.deco("lantern", 1, G).deco("grave", n > 4 ? 4 : 14, G).deco("deadtree", gx + 3.3, G).deco("pumpkin", gx + 24, G - 3.75).deco("lantern", tx + 10.5, G);
   return a.L;

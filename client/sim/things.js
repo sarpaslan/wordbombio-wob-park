@@ -225,7 +225,7 @@ function nearest(me, w, keep) {
     if (d.in || d.dd) continue;
     abs(d, w);
     const y = at.y - DOG_H / 2;
-    if (keep && !keep(at.x, y)) continue;
+    if (keep && !keep(at.x, y, d, me)) continue;
     const dx = at.x - me.x;
     const dy = y - me.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
@@ -237,15 +237,37 @@ function nearest(me, w, keep) {
   return prey.dist < Infinity;
 }
 
-function watchers(me, w, L, far, high, near = 0) {
+function watchers(me, w, L, far, high) {
   let n = 0;
   for (const d of w.all("dog")) {
     if (d.in || d.dd) continue;
     abs(d, w);
-    if (Math.abs(at.x - me.x) >= near && sees(L, at.x, at.y, d.l, me.x, me.y, far, high)) n++;
+    if (sees(L, at.x, at.y, d.l, me.x, me.y, far, high)) n++;
   }
   return n;
 }
+
+const HAUNT = 16;
+const turned = (x, y, d, me) => (d.l ? me.x > x : me.x < x);
+
+function starer(me, w, L, far, high, near) {
+  let got = null;
+  let best = Infinity;
+  for (const d of w.all("dog")) {
+    if (d.in || d.dd) continue;
+    abs(d, w);
+    const off = Math.abs(at.x - me.x);
+    if (off < near || !sees(L, at.x, at.y, d.l, me.x, me.y, far, high)) continue;
+    const rank = d.id === me.who ? -1 : off;
+    if (rank >= best) continue;
+    best = rank;
+    got = d;
+  }
+  if (got) me.who = got.id;
+  return got !== null;
+}
+
+const chosen = (x, y, d, me) => d.id === me.who;
 
 function go(me, x, y, speed) {
   const dx = x - me.x;
@@ -279,6 +301,7 @@ function shy(me, w, L, spec, n) {
     me.l = prey.x < me.x ? 1 : 0;
     return;
   }
+  if (!nearest(me, w, turned) || prey.dist > HAUNT) nearest(me, w);
   me.t++;
   me.st = 0;
   me.sp = toward(Math.max(0, me.sp), Math.min(6, 3.4 + Math.min(n, 6) * 0.2 + Math.max(0, me.t) * 0.012), 3 * DT);
@@ -294,7 +317,7 @@ function grumpy(me, w, L, spec) {
     me.t = -90;
   }
   if (me.t < 0) me.t++;
-  else if (watchers(me, w, L, 10, 5, me.st === 2 ? 0.5 : 1.5) > 0) {
+  else if (starer(me, w, L, 10, 5, me.st === 2 ? 0.5 : 1.5)) {
     if (me.st === 0) {
       me.sp = -1.6;
       w.cue("wake");
@@ -303,7 +326,7 @@ function grumpy(me, w, L, spec) {
     me.t = 15;
   } else if (me.t > 0) me.t--;
   else me.st = 0;
-  if (me.st === 2 && nearest(me, w)) {
+  if (me.st === 2 && nearest(me, w, chosen)) {
     me.sp = toward(me.sp, 6.2, 9 * DT);
     go(me, prey.x, prey.y, me.sp);
     return;
@@ -378,10 +401,8 @@ function echo(me, w, spec) {
   }
   let lead = null;
   let k = 0;
-  let alive = 0;
-  for (const d of w.all("dog")) if (!d.dd) alive++;
-  for (const d of w.all("dog")) if (!d.dd && k++ === me.i % alive) lead = d;
-  if (!lead) return;
+  for (const d of w.all("dog")) if (k++ === me.i) lead = d;
+  if (!lead || lead.dd) return;
   const path = trail.path;
   if (!lead.in) {
     trail.gone = 0;

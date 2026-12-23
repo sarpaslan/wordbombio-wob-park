@@ -284,7 +284,10 @@ function rouse(r, now) {
     best = i;
   }
   const a = A.naps[best];
-  if (a.r) return;
+  if (a.r) {
+    if (r.f.wk < a.r.f.wk) a.r = r;
+    return;
+  }
   const z = L.naps[best];
   a.r = r;
   a.at = now;

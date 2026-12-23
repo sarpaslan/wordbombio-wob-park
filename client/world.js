@@ -57,7 +57,7 @@ export default {
     pan: { fields: { i: "u8", s: "u8" }, own: { vy: "num" }, awake: true, tick: tickPan },
     raft: { fields: { i: "u8" }, awake: true, tick: tickRaft },
     crumb: { fields: { i: "u8", st: "u8" }, own: { t: "int" }, awake: true, tick: tickCrumb },
-    ghost: { fields: { i: "u8", g: "u8", st: "u8", l: "flag" }, own: { t: "int", sp: "num" }, speed: 40, awake: true, tick: tickGhost },
+    ghost: { fields: { i: "u8", g: "u8", st: "u8", l: "flag" }, own: { t: "int", sp: "num", who: "int" }, speed: 40, awake: true, tick: tickGhost },
     bomb: { fields: { i: "u8", st: "u8", fu: "int", pt: "int", hm: "u8" }, speed: 40, awake: true, tick: tickBomb },
     wall: { fields: { i: "u8", br: "flag" } },
     spell: { fields: { i: "u8", m: "int", lb: "u8", bt: "int" } },

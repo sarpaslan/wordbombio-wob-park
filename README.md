@@ -47,18 +47,14 @@ npm test
 npm run typecheck
 ```
 
-The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and simulated lag with jitter (up to 500 ms):
+The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and simulated lag, and take about half a minute:
 
-- Every level is cleared from start to finish by scripted packs of 1 to 8 dogs, and the harder ones again at 300 ms.
-- Pushing: too few dogs never move a crate, enough always do, both sides cancel out, letting go is instant, and no screen ever shows a gap or an overlap between the dogs in line.
-- Dogs are solid: two that meet stop where they meet, and two that end up inside each other come apart, at any lag.
-- Every way to die kills the whole pack and starts the level over once, the other screens see it happen at the thing that did it, and everyone enters the next level alive.
-- One test per mechanic: ghosts, scales, rafts, crumbling blocks, wind, ice, belts, frost jets, stompers, saws, bombs, letters, low gravity, flip blocks, team colours, portals and the tide.
-- The music levels: one way of playing collects every note at any lag, a press 0.4 beats early or late is fine, somebody who never presses still arrives, every item sits exactly on its beat, and joining, leaving, voting and an app restart work in the middle of a song.
-- Levels hold on to their idea: keys stay out of reach of a tower that is one dog short, gates stay shut for holders who are one short.
-- Every tree, bush, fence, lamp and sign stands fully on solid ground at every player count.
-- The door: a dog can step out and back in, the level clears the moment the last dog is in, and late joiners and spectators change the count.
-- A chapter's time is saved once per player on the right leaderboard, and not at all when the pack changes.
+- Every level is cleared from start to finish by scripted packs of 1, 3 and 8 dogs, and the ones that lean on timing or pushing again by 4 dogs at 300 ms.
+- One test per mechanic: ghosts, scales, rafts, crumbling blocks, wind, ice, frost jets, ice cubes, stompers, saws, bombs, letters, low gravity, flip blocks, portals and the tide.
+- Pushing and standing next to each other: no screen shows a gap or an overlap between dogs, at 100 and 300 ms.
+- The music levels: one way of playing collects every note, and joining, leaving and an app restart work in the middle of a song.
+- The rules of a match: clearing, restarting, joining late, picking up after a restart of the app, and chapter times.
+- Every level has a spawn, a key, a door and scenery on solid ground at every player count.
 
 ## How it plays
 
@@ -68,7 +64,7 @@ The tests play real matches on `@wordbombio/sdk/testing` with a manual clock and
 - Walk into a crate to lean on it, and into the back of the line to join in. The paws on a crate light up in the colour of every dog that pushes, and the grey ones are the dogs still missing. With enough dogs it heaves and rolls; more dogs push it faster. A crate pushed into a pit becomes a bridge.
 - Red switches show how many dogs must stand on them. A gate opens only while all of its switches are held, and it slams shut on whoever is underneath when a holder steps off.
 - Shh: a sleeping cat wakes if anyone jumps near it. Walk through quietly.
-- Ghosts come in five tempers. Shy ones creep while nobody looks, grumpy ones only wake when somebody does, moths go for whoever leaves the lantern's light, echoes walk the path the pack just walked, and the big one slows down only while enough dogs stare at it.
+- Ghosts come in five tempers. Shy ones creep up on whoever looks away, grumpy ones wake up and go for whoever looks at them, moths go for whoever leaves the lantern's light, echoes walk the path their own dog just walked, and the big one slows down only while enough dogs stare at it.
 - In the snow a lone dog gets blown away: hide behind something or stack up to be heavy. A frost jet turns you into an ice cube: you keep your speed, spikes and water can't hurt you, friends can push you and ride you, and five taps on jump break you out.
 - A lit bomb gets a fresh fuse every time it goes to another dog. Letters have to be bumped in order.
 - Among the stars every hop of any dog flips the striped blocks, and painted bridges hold only the dogs of their colour.
