@@ -236,6 +236,16 @@ export function drawTags(on, running, tight) {
   for (let i = 0; i < n; i++) if (SLOTS[i].mine) drawTag(SLOTS[i]);
 }
 
+export function bubbleSpot(sid, on) {
+  const r = P.dogs.find((o) => o && o.owner === sid && (!o.gone || o.dead));
+  if (!r) return null;
+  const tag = on && !r.f.in ? tags.get(sid) : null;
+  const ridden = P.dogs.some((o) => o && o.parent === r.id && !o.f.in);
+  const top = ((r.dead ? floorY(r.y) : r.y) - DOG_H) * TILE * V.S - V.py - r.lift * V.S;
+  const gap = tag && !ridden ? tag.h * 1.3 + 3 * V.S : V.S;
+  return { x: (r.x * TILE * V.S - V.px) / V.ratio, y: (top - gap) / V.ratio };
+}
+
 function nameAt(clientX, clientY) {
   const wb = window.wb;
   if (typeof wb.profile !== "function" || !document.hasFocus()) return "";

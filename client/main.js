@@ -13,7 +13,7 @@ import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads,
 import { drawCarried, drawCauses, drawCheer, drawDark, drawDogs, drawLost, floorY, setDogs } from "./dogs.js";
 import { drawBall, drawBallMark, drawGhosts, setGhosts } from "./ghosts.js";
 import { drawHud, drawIris, drawOffscreen, drawStale, setHud } from "./hud.js";
-import { clearNames, drawTags, forget, nameClicks, setTagHeight, showCursor } from "./tags.js";
+import { bubbleSpot, clearNames, drawTags, forget, nameClicks, setTagHeight, showCursor } from "./tags.js";
 import { hush, initSound, playMusic, resumeMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
 import * as fx from "./fx.js";
 
@@ -394,7 +394,7 @@ function buttons() {
 
 function focusHint() {
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const show = () => hint.classList.toggle("on", fine && !document.hasFocus() && !!wb.started);
+  const show = () => hint.classList.toggle("on", fine && !document.hasFocus() && !(wb.chat && wb.chat.focused) && !!wb.started);
   window.addEventListener("focus", show);
   window.addEventListener("blur", show);
   window.addEventListener("pointerdown", () => {
@@ -635,6 +635,10 @@ async function main() {
   touchPad();
   nameClicks();
   focusHint();
+  if (wb.chat) {
+    wb.chat.setKey("Enter");
+    wb.chat.bubbles((sid) => bubbleSpot(sid, tagsOn));
+  }
   initSound();
   buttons();
   world.on("cue", cue);

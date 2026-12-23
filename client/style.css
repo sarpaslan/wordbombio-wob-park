@@ -12,6 +12,8 @@ body {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  --wb-bubble-color: #1d1f33;
+  --wb-bubble-radius: 3px;
 }
 
 #park {
