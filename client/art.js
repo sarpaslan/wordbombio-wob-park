@@ -1,14 +1,13 @@
 export const TILE = 8;
 export const INK = "#1d1f33";
 
-const KEEP = 4;
+const KEEP = 3;
 
 let atlas = null;
 let fontImg = null;
 const sheets = [];
 const cut = new Map();
 const layers = new Map();
-const files = new Map();
 
 function image(src) {
   const img = new Image();
@@ -70,21 +69,6 @@ export function tinted(key, color) {
   return c;
 }
 
-function sheetOf(index) {
-  let job = files.get(index);
-  if (!job) {
-    const img = image(atlas.levels[index].file);
-    job = img.decode().then(() => img);
-    files.set(index, job);
-    job.catch(() => files.delete(index));
-  }
-  return job;
-}
-
-export function preload(index) {
-  if (atlas && atlas.levels[index]) sheetOf(index).catch(() => {});
-}
-
 export const CUT = 2048;
 
 export function levelImage(index, players) {
@@ -97,8 +81,9 @@ export function levelImage(index, players) {
   layer = { img: null, failed: false };
   layers.set(key, layer);
   const [y, w, h] = spec.at[at];
-  sheetOf(index).then(
-    (img) => {
+  const img = image(spec.file);
+  img.decode().then(
+    () => {
       const cuts = [];
       for (let x = 0; x < w; x += CUT) {
         const c = canvas(Math.min(CUT, w - x), h);
@@ -116,7 +101,6 @@ export function levelImage(index, players) {
     if (layers.size <= KEEP) break;
     if (k !== key) layers.delete(k);
   }
-  for (const k of files.keys()) if (k < index - 1 || k > index + 2) files.delete(k);
   return layer;
 }
 

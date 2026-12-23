@@ -1,7 +1,7 @@
 import def, { PUSH, TICK } from "./world.js";
 import { BIG, CHAPTERS, DOG_H, LEVEL_COUNT, lastPart, placeOf } from "./levels.js";
 import { dropsOf } from "./drops.js";
-import { TILE, canvas as makeCanvas, loadArt, preload, sprite } from "./art.js";
+import { TILE, canvas as makeCanvas, levelImage, loadArt, sprite } from "./art.js";
 import { COLORS } from "./sprites.js";
 import { V, blit, canvas as view, eye, follow, fresh, g, near, resize, seen, shake } from "./view.js";
 import { P, attach, compose, listen, recOf } from "./picture.js";
@@ -578,7 +578,7 @@ function frame(now) {
   }
   if (now > nextArt) {
     nextArt = Infinity;
-    preload(L.index + 1);
+    levelImage(L.index + 1, L.players);
     const song = songOf(L.index + 1);
     if (song) fetchSong(song);
   }
