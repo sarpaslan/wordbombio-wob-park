@@ -144,6 +144,8 @@ export class Park {
     s.n = n;
     s.at = this.game.now();
     s.tries = 0;
+    const { stage, name } = levelOf(data)!;
+    this.game.details = [{ label: "Level reached", value: `${stage} ${name}` }];
     if (placeOf(lv).part === 0) {
       this.chapter.ms = 0;
       this.chapter.whole = true;
