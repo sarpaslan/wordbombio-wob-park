@@ -564,7 +564,7 @@ function frame(now) {
   try {
     draw(now);
   } catch (e) {
-    g.reset();
+    if (g.reset) g.reset();
     g.imageSmoothingEnabled = false;
     const text = String((e && e.stack) || e);
     if (told.has(text)) return;
