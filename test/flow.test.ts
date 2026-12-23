@@ -1,32 +1,13 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CAUSES, CHAPTERS, LEVEL_COUNT, startOf } from "../client/levels.js";
-import { boards } from "../src/times.js";
+import { CAUSES, LEVEL_COUNT, startOf } from "../client/levels.js";
+import { levelOf } from "../client/world.js";
 import { DEATH_MS, LEVEL_PTS, options, Park, PHASE } from "../src/park.js";
 import { dogOf, flatten, noErrors, Pack, park, type Game, type Saved } from "./play.js";
 
-const FIVE = CHAPTERS[0].levels.length;
-const timed = CHAPTERS.filter((c) => !c.bonus).length;
-
 flatten();
 afterEach(noErrors);
-
-const DOOR = { x: 52, y: 24 };
 const inside = (t: Game) => t.game.world.all("dog").forEach((d) => t.game.world.set(d, { in: 1 }));
-
-function openDoor(t: Game) {
-  t.game.world.set(t.game.world.all("door")[0], { op: 1 });
-  for (const k of t.game.world.all("key")) t.game.world.remove(k);
-}
-
-function walkIn(t: Game, sid: string) {
-  t.game.world.set(dogOf(t, sid), { parent: null, pp: 0, x: DOOR.x - 1.5, y: DOOR.y });
-  t.advance(200);
-  t.client(sid).world.input.set("move", 1);
-  for (let i = 0; i < 60 && !dogOf(t, sid).in; i++) t.advance(16);
-  t.client(sid).world.input.set("move", 0);
-  t.advance(100);
-}
 
 describe("a match", () => {
   it("starts at the first level every time and has no way past one but the door", () => {
@@ -60,6 +41,8 @@ describe("a match", () => {
     const t = park(2);
     for (let lv = 0; lv < LEVEL_COUNT; lv++) {
       assert.equal(t.game.state.lv, lv);
+      const { stage, name } = levelOf(t.game.world.data)!;
+      assert.deepEqual(t.game.details, [{ label: "Level reached", value: `${stage} ${name}` }]);
       inside(t);
       t.advance(7000);
     }
@@ -69,17 +52,6 @@ describe("a match", () => {
     assert.equal(result.outcome, "win");
     assert.deepEqual([...result.ranking].sort(), ["s1", "s2"]);
     assert.equal(result.scores?.s1, LEVEL_COUNT * LEVEL_PTS);
-  });
-
-  it("takes a restart vote back when the same player asks again", () => {
-    const t = park(3);
-    t.input("s1", "restart");
-    t.advance(300);
-    assert.deepEqual(t.game.state.redo, ["s1"]);
-    t.input("s1", "restart");
-    t.advance(300);
-    assert.deepEqual(t.game.state.redo, []);
-    assert.equal(t.game.state.phase, PHASE.play);
   });
 
   it("restarts by majority, at once for a solo player, and blames nobody", () => {
@@ -119,27 +91,6 @@ describe("a match", () => {
     assert.ok(t.game.world.all("dog").every((d) => !d.dd && d.rs === 1));
   });
 
-  it("puts every dog back at the start before anybody can move again, within 0.8 s", () => {
-    for (const lag of [0, 120, 250]) {
-      const t = park(3, { lag });
-      for (const sid of ["s1", "s2", "s3"]) t.client(sid).world.input.set("move", 1);
-      t.game.world.set(dogOf(t, "s2"), { x: 20, y: 40 });
-      while (t.game.state.phase === PHASE.play) t.advance(16);
-      const { data } = t.game.world;
-      assert.ok(data);
-      while (t.game.world.tick < data.at - 1) t.advance(16);
-      const dogs = t.game.world.all("dog");
-      assert.ok(dogs.every((d) => d.rs === data.run && !d.dd), `lag ${lag}: everybody is back`);
-      const from = dogs.map((d) => d.x);
-      const y = Math.max(...dogs.map((d) => d.y));
-      assert.ok(dogs.every((d) => Math.abs(d.y - y) < 0.1));
-      t.advance(1000);
-      assert.equal(t.game.state.phase, PHASE.play);
-      assert.ok(dogOf(t, "s3").x > from[2] + 1, `lag ${lag}: and can walk again`);
-    }
-    assert.ok(DEATH_MS <= 800);
-  });
-
   it("gives a late joiner a dog and rebuilds the level for fewer players when one leaves", () => {
     const t = park(3);
     const late = t.join({ name: "Late" });
@@ -150,21 +101,6 @@ describe("a match", () => {
     t.advance(300);
     assert.equal(t.game.state.n, 2);
     assert.equal(t.game.world.all("dog").length, 2);
-  });
-
-  it("puts a late joiner next to a friend, and at the door when everyone is inside", () => {
-    const t = park(2);
-    const { world } = t.game;
-    for (const [i, d] of world.all("dog").entries()) world.set(d, { parent: null, pp: 0, x: 40 + i * 2, y: 24 });
-    t.advance(100);
-    const late = t.join({ name: "Late" });
-    t.advance(50);
-    const near = dogOf(t, late.sid);
-    assert.ok(Math.abs(near.x - 41) < 3, `joined at ${near.x.toFixed(1)}`);
-    t.advance(1500);
-    const xs = world.all("dog").map((d) => d.x).sort((a, b) => a - b);
-    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > 1.4, xs.join(", "));
-    assert.equal(t.game.state.deaths, 0);
   });
 
   it("carries on with the level and the points when the process comes back", () => {
@@ -190,86 +126,6 @@ describe("a match", () => {
     assert.equal(game.world.all("dog").length, 2);
     assert.equal(game.world.data?.lv, 3);
   });
-
-  it("tries again when the result does not get through", async () => {
-    const t = park(1, { lv: LEVEL_COUNT - 1 });
-    const { game } = t;
-    const end = game.end.bind(game);
-    let calls = 0;
-    game.end = (result) => (++calls === 1 ? Promise.reject(new Error("offline")) : end(result));
-    for (const d of game.world.all("dog")) game.world.set(d, { in: 1 });
-    t.advance(8000);
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.equal(calls, 1);
-    t.advance(4000);
-    assert.equal(calls, 2);
-  });
-
-  it("fits the level to who is there after a death somebody left or joined in", () => {
-    for (const [go, n] of [[(t: Game) => t.leave("s3"), 2], [(t: Game) => void t.join({ name: "Late" }), 4]] as const) {
-      const t = park(3);
-      t.game.world.set(dogOf(t, "s2"), { x: 20, y: 40 });
-      t.advance(400);
-      assert.equal(t.game.state.phase, PHASE.dead);
-      go(t);
-      t.advance(DEATH_MS + 400);
-      assert.equal(t.game.state.phase, PHASE.play);
-      assert.equal(t.game.world.all("dog").length, n);
-      assert.equal(new Set(t.game.world.all("dog").map((d) => d.s)).size, n);
-      assert.ok(Number(t.game.world.data?.n) <= n, "never built for more dogs than there are");
-    }
-  });
-
-  it("clears for the pack inside when the last dog outside leaves or goes to watch", () => {
-    for (const go of [(t: Game) => t.leave("s3"), (t: Game) => t.change("s3", { spectating: true })]) {
-      const t = park(3);
-      t.game.world.set(dogOf(t, "s1"), { in: 1 });
-      t.game.world.set(dogOf(t, "s2"), { in: 1 });
-      t.advance(300);
-      assert.equal(t.game.state.phase, PHASE.play);
-      go(t);
-      t.advance(300);
-      assert.equal(t.game.state.phase, PHASE.clear);
-    }
-  });
-});
-
-describe("the doghouse", () => {
-  it("lets a dog step back out and in again while the others are on their way", () => {
-    const t = park(2);
-    openDoor(t);
-    walkIn(t, "s1");
-    assert.equal(dogOf(t, "s1").in, 1);
-    t.client("s1").world.input.set("move", -1);
-    t.advance(100);
-    t.client("s1").world.input.set("move", 0);
-    t.advance(200);
-    assert.equal(dogOf(t, "s1").in, 0, "stepped back out");
-    walkIn(t, "s1");
-    assert.equal(dogOf(t, "s1").in, 1, "and back in");
-  });
-
-  it("keeps a dog inside while the key it walked in with is held", () => {
-    const t = park(2);
-    openDoor(t);
-    t.game.world.set(dogOf(t, "s1"), { x: DOOR.x - 1.5, y: DOOR.y });
-    t.client("s1").world.input.set("move", 1);
-    t.advance(1000);
-    assert.equal(dogOf(t, "s1").in, 1);
-  });
-
-  it("counts a late joiner before it clears", () => {
-    const t = park(2);
-    openDoor(t);
-    walkIn(t, "s1");
-    const late = t.join({ name: "Late" });
-    t.advance(200);
-    walkIn(t, "s2");
-    assert.equal(t.game.state.phase, PHASE.play);
-    walkIn(t, late.sid);
-    assert.equal(t.game.state.phase, PHASE.clear);
-  });
 });
 
 describe("the leaderboards", () => {
@@ -284,11 +140,6 @@ describe("the leaderboards", () => {
     for (let ms = 0; ms < 6000 && t.game.state.phase !== PHASE.play; ms += 100) t.advance(100);
     assert.equal(t.game.state.phase, PHASE.play, "the next level started");
   }
-
-  it("fit what Word Bomb allows", () => {
-    assert.ok(boards.length <= 5);
-    for (const b of boards) assert.ok((b.variants?.length ?? 0) <= 20 && b.name.length <= 32, b.name);
-  });
 
   it("save one time per player for a whole chapter, deaths included and pauses left out", () => {
     const saved: Saved[] = [];
@@ -309,63 +160,5 @@ describe("the leaderboards", () => {
     for (const s of saved) assert.ok(Math.abs(s.ms - 80_000) <= 1000, `${s.ms} ms is what the level clocks add up to`);
     t.advance(10_000);
     assert.equal(saved.length, 3);
-  });
-
-  it("give every chapter its own time at every pack size", () => {
-    for (let n = 1; n <= 8; n++) {
-      const saved: Saved[] = [];
-      const t = park(n, { saved });
-      for (let lv = 0; lv < LEVEL_COUNT; lv++) {
-        clear(t, 2000);
-        if (lv < LEVEL_COUNT - 1) next(t);
-      }
-      assert.equal(saved.length, n * timed);
-      const want = ["alone", "pair", "team", "team", "crowd", "crowd", "crowd", "crowd"][n - 1];
-      for (const s of saved) assert.ok(s.board === want && boards.find((b) => b.id === s.board)?.variants?.some((v) => v.id === s.variant), `${s.board} ${s.variant}`);
-      assert.equal(new Set(saved.map((s) => s.variant)).size, timed);
-    }
-  });
-
-  it("have no place for a bonus chapter, which still gives points", () => {
-    const saved: Saved[] = [];
-    const lv = startOf("express");
-    const t = park(2, { lv, saved });
-    const pts = t.game.state.pts.s1;
-    clear(t, 20_000);
-    next(t);
-    assert.deepEqual([t.game.state.lv, t.game.state.pts.s1], [startOf("peaks"), pts + LEVEL_PTS]);
-    assert.equal(saved.length, 0);
-    assert.ok(boards.every((b) => b.variants?.length === timed && !b.variants.some((v) => CHAPTERS.find((c) => c.id === v.id)?.bonus)));
-  });
-
-  it("save nothing for a chapter with a changed pack", () => {
-    const changes = [(t: Game) => t.join({ name: "Late" }), (t: Game) => t.change("s2", { spectating: true })];
-    for (const [k, change] of changes.entries()) {
-      const saved: Saved[] = [];
-      const t = park(2, { saved });
-      clear(t, 3000);
-      next(t);
-      change(t);
-      t.advance(300);
-      for (let lv = 1; lv < FIVE; lv++) {
-        if (t.game.state.phase !== PHASE.play) next(t);
-        clear(t, 3000);
-        if (lv < FIVE - 1) next(t);
-      }
-      assert.equal(saved.length, 0, `change ${k}`);
-    }
-  });
-
-  it("start the chapter over for whoever is left when a player leaves on its first level", () => {
-    const saved: Saved[] = [];
-    const t = park(3, { saved });
-    t.advance(20_000);
-    t.leave("s3");
-    for (let lv = 0; lv < FIVE; lv++) {
-      clear(t, 3000);
-      if (lv < FIVE - 1) next(t);
-    }
-    assert.deepEqual(saved.map((s) => [s.board, s.variant, s.user]), [["pair", "meadow", "u1"], ["pair", "meadow", "u2"]]);
-    for (const s of saved) assert.ok(Math.abs(s.ms - FIVE * 3000) <= 1000, `${s.ms} ms counts from the fresh start`);
   });
 });

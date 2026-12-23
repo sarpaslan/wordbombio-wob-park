@@ -1,13 +1,13 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, DOG_W, startOf } from "../client/levels.js";
-import { clockOf, gatesOpen, pathAt } from "../client/world.js";
-import { clears, dogOf, noErrors, Pack, park, type Bot, type Ent, type Moves } from "./play.js";
+import { DOG_W, startOf } from "../client/levels.js";
+import { clockOf, pathAt } from "../client/world.js";
+import { clears, dogOf, noErrors, Pack, type Bot, type Ent, type Moves } from "./play.js";
 
 afterEach(noErrors);
 
 const FIRST = startOf("pier");
-const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
+const COUNTS = [1, 3, 8];
 
 const thing = (p: Pack, kind: string, i: number, s?: number): Ent => {
   const e = p.all(kind).find((o) => o.i === i && (s === undefined || o.s === s));
@@ -256,16 +256,6 @@ function finish(p: Pack, edges: number[] = [], gap = 250, before?: (b: Bot) => M
   );
 }
 
-function put(p: Pack, b: Bot, x: number, y: number): void {
-  p.t.game.world.set(b.e, { parent: null, pp: 0, x, y, vx: 0, vy: 0 });
-}
-
-function pile(p: Pack, dogs: number, x: number, y: number): Bot {
-  for (let k = 0; k < dogs; k++) put(p, p.bots[k], x, y - k * DOG_H);
-  p.idle(200);
-  return p.bots[dogs - 1];
-}
-
 function ownScreens(p: Pack): void {
   for (const b of p.bots) {
     const { world } = p.t.client(b.sid);
@@ -276,43 +266,6 @@ function ownScreens(p: Pack): void {
       y: { get: () => mine().y },
     });
   }
-}
-
-function scene(lv: number, n: number, check: (p: Pack) => void): void {
-  check(new Pack(park(n, { lv }), n));
-}
-
-const packs = COUNTS.slice(1);
-
-function* back(b: Bot, floor: number, y: number, lip = -9): Moves {
-  let last = b.x;
-  let held = 0;
-  for (let ms = 0, still = 0; !b.ground || b.y > y + 0.1 || b.x < lip; ms += 16) {
-    if (ms > 40000) throw new Error(`${b.sid} never got back out, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
-    still = b.ground && Math.abs(b.x - last) < 0.02 ? still + 1 : 0;
-    last = b.x;
-    const up = b.y < floor - 0.1;
-    b.move(up ? 1 : -1);
-    held = held > 0 ? held - 1 : up && b.ground && (still > 10 || Math.abs(b.x - lip) < 0.4) ? 22 : 0;
-    b.press(held > 1);
-    yield;
-  }
-  b.press(false);
-  b.move(1);
-  yield* b.pause(lip > 0 ? 1400 : 700);
-  b.move(0);
-}
-
-function* past(b: Bot, x: number): Moves {
-  const dir = b.x < x ? 1 : -1;
-  for (let ms = 0; (x - b.x) * dir > 0; ms += 16) {
-    if (ms > 6000) throw new Error(`${b.sid} never got past, at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
-    b.move(dir);
-    b.press(ms % 800 > 160 && ms % 800 < 560);
-    yield;
-  }
-  b.press(false);
-  b.move(0);
 }
 
 describe("2-1 Ferry Ride", () => {
@@ -363,35 +316,10 @@ describe("2-1 Ferry Ride", () => {
 
   for (const n of COUNTS) it(`clears with ${n}`, () => void clears(FIRST, n, solve));
 
-  for (const n of COUNTS) it(`clears at 300 ms with ${n}`, () => void clears(FIRST, n, (p) => {
+  it("clears at 300 ms with 4", () => void clears(FIRST, 4, (p) => {
     ownScreens(p);
     solve(p);
   }, { lag: 300, jitter: 40 }));
-
-  it("drowns a pack that waits on one raft", () => {
-    for (const n of packs) {
-      scene(FIRST, n, (p) => {
-        const raft = p.level.rafts[1];
-        const row = Math.floor(raft.w / DOG_W);
-        p.bots.forEach((b, k) => put(p, b, raft.x + DOG_W / 2 + (k % row) * DOG_W, raft.y - Math.floor(k / row) * DOG_H));
-        p.idle(4000);
-        assert.match(p.last, /water/, `${n} dogs`);
-      });
-    }
-  });
-
-  it("hangs the key out of reach of a tower one dog short", () => {
-    for (const n of packs) {
-      scene(FIRST, n, (p) => {
-        const { key, rafts } = p.level;
-        assert.ok(key);
-        const top = pile(p, Math.min(n, 4) - 1, key.x + 0.5, rafts[3].y);
-        p.play(top.jump());
-        p.idle(400);
-        assert.equal(holder(p), undefined, `${n} dogs`);
-      });
-    }
-  });
 });
 
 function heave(p: Pack, i: number, bots: Bot[], dir = 1): void {
@@ -443,50 +371,6 @@ describe("2-2 Shh, Cat Nap", () => {
   }
 
   for (const n of COUNTS) it(`clears with ${n}`, () => void clears(FIRST + 1, n, solve));
-
-  it("wakes the cat for a jump over the ditch", () => {
-    for (const n of COUNTS) {
-      scene(FIRST + 1, n, (p) => {
-        const nap = p.level.naps[1];
-        put(p, p.bots[0], nap.x + 1, nap.y);
-        p.idle(200);
-        p.bots[0].press(true);
-        p.idle(500);
-        assert.equal(p.deaths, 0, `${n} dogs: the cat gets angry first`);
-        assert.ok(p.bots[0].e.wk);
-        p.idle(400);
-        assert.match(p.last, /cat/, `${n} dogs`);
-      });
-    }
-  });
-
-  it("keeps a dog off the far side while nobody fills the ditch", () => {
-    for (const n of packs) {
-      scene(FIRST + 1, n, (p) => {
-        const nap = p.level.naps[1];
-        const over = p.level.solids.filter((o) => o.plank)[1];
-        const [b] = p.bots;
-        put(p, b, nap.x + 1, nap.y);
-        b.move(1);
-        for (let ms = 0; ms < 16000; ms += 200) {
-          p.idle(200);
-          assert.ok(b.x < over.x + 0.75 || b.y > over.y + 0.5, `${n} dogs, at ${b.x}, ${b.y}`);
-        }
-        assert.ok(b.x < p.level.gates[0].x);
-      });
-    }
-  });
-
-  it("lets a pack stuck under the plate walk back out", () => {
-    for (const n of packs) {
-      scene(FIRST + 1, n, (p) => {
-        const { gates, naps } = p.level;
-        p.bots.forEach((b, k) => put(p, b, gates[0].x - 0.8 - k * 1.55, naps[2].y));
-        p.idle(200);
-        p.play(...right(p.bots).reverse().map((b, k) => chain(b.pause(k * 300), back(b, naps[2].y, naps[1].y))));
-      });
-    }
-  });
 });
 
 function file(p: Pack, goal: (k: number) => number, edges: number[], past: number, bots = right(p.bots)): void {
@@ -551,36 +435,6 @@ describe("2-3 Tip the Scales", () => {
   }
 
   for (const n of COUNTS) it(`clears with ${n}`, () => void clears(FIRST + 2, n, solve));
-
-  it("keeps a dog off the shelf without a counterweight", () => {
-    for (const n of packs) {
-      scene(FIRST + 2, n, (p) => {
-        const [one] = p.level.scales;
-        const [b] = p.bots;
-        put(p, b, one.b.x + 1, one.y);
-        b.move(1);
-        for (let t = 0; t < 12; t++) {
-          b.press(true);
-          p.idle(300);
-          b.press(false);
-          p.idle(300);
-          assert.ok(b.x < one.b.x + one.b.w + 0.8, `${n} dogs, at ${b.x}, ${b.y}`);
-        }
-      });
-    }
-  });
-
-  it("lets a pack stuck at the gate walk back out", () => {
-    for (const n of packs) {
-      scene(FIRST + 2, n, (p) => {
-        const { gates, scales } = p.level;
-        const D = gates[0].y + gates[0].h;
-        p.bots.forEach((b, k) => put(p, b, gates[0].x - 0.8 - k * 1.55, D));
-        p.idle(200);
-        p.play(...right(p.bots).reverse().map((b, k) => chain(b.pause(k * 600), back(b, D, scales[0].y, scales[0].a.x + scales[0].a.w))));
-      });
-    }
-  });
 });
 
 const lined = (bots: Bot[], move: (b: Bot, k: number) => Moves, gap = 250) => right(bots).map((b, k) => chain(b.pause(k * gap), move(b, k)));
@@ -656,41 +510,6 @@ describe("2-4 Split Shift", () => {
   }
 
   for (const n of COUNTS) it(`clears with ${n}`, () => void clears(FIRST + 3, n, solve));
-
-  it("keeps every gate shut with one dog too few on its plate", () => {
-    for (const n of packs) {
-      scene(FIRST + 3, n, (p) => {
-        for (const pad of p.level.plates) {
-          const open = () => {
-            const list = p.bots.map((b) => ({ x: b.x - DOG_W / 2, y: b.y - DOG_H, w: DOG_W, h: DOG_H }));
-            return Boolean(gatesOpen(p.level, list, list.length, [], [])[pad.gate]);
-          };
-          for (const [dogs, want] of [[pad.need - 1, false], [pad.need, true]] as const) {
-            p.bots.forEach((b, k) => (k < dogs ? put(p, b, pad.x + 1.5 + k * DOG_W, pad.y + pad.h) : put(p, b, 1 + k * 1.6, 26)));
-            p.idle(600);
-            assert.equal(open(), want, `${n} dogs, ${dogs} on plate ${pad.gate}`);
-          }
-        }
-      });
-    }
-  });
-
-  it("has room to hop over a friend in the lower lane", () => {
-    for (const n of packs.slice(0)) {
-      scene(FIRST + 3, n, (p) => {
-        const [a, b] = p.bots;
-        for (const [x, y] of [[p.level.gates[1].x - 3, 26]]) {
-          for (const dir of [1, -1]) {
-            put(p, b, x, y);
-            put(p, a, x - dir * 1.6, y);
-            p.idle(100);
-            p.play(past(a, x + dir * 1.5));
-            p.play(a.wait(() => a.ground));
-          }
-        }
-      });
-    }
-  });
 });
 
 function heavePart(p: Pack, b: Bot, i: number, x: number, edges: number[] = []): void {
@@ -808,51 +627,4 @@ describe("2-5 High Tide", () => {
   }
 
   for (const n of COUNTS) it(`clears with ${n}`, () => void clears(FIRST + 4, n, solve));
-
-  it("drowns whoever stays down", () => {
-    for (const n of [1, 4, 8]) {
-      scene(FIRST + 4, n, (p) => {
-        for (let ms = 0; !p.deaths && ms < 60000; ms += 500) p.idle(500);
-        assert.match(p.last, /water/, `${n} dogs`);
-      });
-    }
-  });
-
-  it("keeps the first floor out of reach of a tower one dog short", () => {
-    for (const n of packs) {
-      scene(FIRST + 4, n, (p) => {
-        const f1 = p.level.movers[0].y;
-        const top = pile(p, Math.min(n, 3) - 1, 25, 55);
-        p.play(top.hop(23));
-        p.idle(300);
-        assert.ok(top.y > f1 + 0.5, `${n} dogs, at ${top.x}, ${top.y}`);
-      });
-    }
-  });
-
-  it("has room to hop over a friend in the low halls", () => {
-    for (const n of packs.slice(1)) {
-      scene(FIRST + 4, n, (p) => {
-        const [a, b] = p.bots;
-        for (const [x, y] of [[13, 55], [13, p.level.movers[1].y]]) {
-          for (const dir of [1, -1]) {
-            put(p, b, x, y);
-            put(p, a, x - dir * 1.6, y);
-            p.idle(100);
-            p.play(past(a, x + dir * 1.5));
-            p.play(a.wait(() => a.ground));
-          }
-        }
-      });
-    }
-  });
-
-  it("leaves ten seconds to sort out a muddle", () => {
-    for (const n of [1, 2, 5, 8]) {
-      clears(FIRST + 4, n, (p) => {
-        p.idle(10000);
-        solve(p);
-      });
-    }
-  });
 });

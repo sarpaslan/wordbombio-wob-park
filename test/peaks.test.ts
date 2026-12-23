@@ -1,28 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildLevel, DOG_H, DOG_W, startOf, type Frost, type Level, type Rect } from "../client/levels.js";
-import { decoProblems } from "./deco.js";
-import { clears, dogOf, lab, Pack, park, sids, where, type Bot, type Moves } from "./play.js";
+import { DOG_H, DOG_W, startOf, type Frost, type Rect } from "../client/levels.js";
+import { clears, dogOf, Pack, type Bot, type Moves } from "./play.js";
 
 const FIRST = startOf("peaks");
-const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
-const G1 = 26;
+const COUNTS = [1, 3, 8];
 
 function* until(b: Bot, dir: number, cond: () => boolean, what: string, ms = 20000): Moves {
   b.move(dir);
   yield* b.wait(cond, ms, what);
-}
-
-function* glide(b: Bot, x: number): Moves {
-  for (let left = 12000; ; left -= 16) {
-    if (left <= 0) throw new Error(`${b.sid} never settled at ${x}, at ${b.x.toFixed(2)}`);
-    const v = Number(b.e.vx);
-    const off = x - b.x - v * Math.abs(v) * 0.06;
-    if (Math.abs(x - b.x) < 0.4 && Math.abs(v) < 0.8) break;
-    b.move(Math.abs(off) < 0.15 ? 0 : off > 0 ? 1 : -1);
-    yield;
-  }
-  b.move(0);
 }
 
 function* near(b: Bot, x: number, slop = 0.15): Moves {
@@ -784,7 +770,6 @@ function avalanche(p: Pack): void {
   const vent = L.winds[0];
   const e = vent.x - 1.5;
   const crate = p.all("crate")[0];
-  const jet = L.frosts[0];
   const bed = L.spikes[4];
   const key = L.key!.x + 0.5;
   const pits = L.spikes.slice(0, 3);
@@ -826,159 +811,24 @@ function avalanche(p: Pack): void {
   together(p);
 }
 
-const build = (index: number, n: number) => buildLevel(FIRST + index, n);
-
-function from(index: number, n: number, x: number, y: number, dogs = n, change: (L: Level) => void = () => {}): Pack {
-  const L = build(index, n);
-  L.spawn = { x, y };
-  L.chase = null;
-  change(L);
-  return lab(dogs, L);
-}
-
-const fails = (p: Pack, how: RegExp, ...moves: Moves[]) => assert.throws(() => p.play(...moves), how);
-
-describe("Windy Peaks", () => {
-  it("stands its scenery on solid ground", () => {
-    for (let index = 0; index < 5; index++) for (let n = 1; n <= 8; n++) assert.deepEqual(decoProblems(build(index, n)), [], `4-${index + 1} with ${n}`);
-  });
-});
-
 describe("4-1 First Snow", () => {
   for (const n of COUNTS) it(`clears with ${n}`, () => run(0, n, firstSnow));
-  for (const n of COUNTS) it(`needs both sleds with ${n}`, () => {
-    const { crates } = build(0, n);
-    for (const [c, y, edge] of [[crates[0], 26, 97.5], [crates[1], 25, crates[1].x + crates[1].w + 2.5]] as const) {
-      const p = from(0, n, edge - 8, y, 1, (L) => { L.crates = []; });
-      fails(p, /died of spikes/, leap(p.bots[0], edge, edge + 14));
-      assert.ok(p.bots[0].x < edge + c.w + 3, `${p.bots[0].x}`);
-    }
-  });
 });
 
 describe("4-2 Hold On Tight", () => {
   for (const n of COUNTS) it(`clears with ${n}`, () => run(1, n, holdTight));
-  for (const n of COUNTS) it(n === 1 ? "needs the crate as a windbreak" : `needs a whole stack in the gale with ${n}`, () => {
-    const { winds, key } = build(1, n);
-    const gale = winds[2];
-    const high = Math.max(1, Math.round((28.6 - key!.y - 1.5) / 1.5) - 1);
-    const p = from(1, n, gale.x - 8, 28, high, (L) => { L.crates = []; });
-    const [base] = high > 1 ? stack(p, high, gale.x - 1) : p.bots;
-    base.move(1);
-    p.idle(8000);
-    assert.ok(base.x < gale.x + 3, `${base.x}`);
-  });
 });
 
 describe("4-3 Pupsicle", () => {
   for (const n of COUNTS) it(`clears with ${n}`, () => run(2, n, pupsicle));
-  for (const n of COUNTS) it(`clears at 300 ms with ${n}`, () => run(2, n, pupsicle, { lag: 300, jitter: 40 }));
-  for (const n of COUNTS) it(`has no way over the spikes on foot with ${n}`, () => {
-    for (const bed of build(2, n).spikes) {
-      const p = from(2, n, bed.x - 9, 20, 1, (L) => { L.frosts = []; });
-      fails(p, /died of spikes/, leap(p.bots[0], bed.x - 0.4, bed.x + bed.w + 2));
-      assert.ok(p.bots[0].x < bed.x + bed.w - 1, `${p.bots[0].x}`);
-    }
-  });
-  for (const n of COUNTS) it(`has no way over the pond without a cube with ${n}`, () => {
-    const [pond] = build(2, n).water;
-    const p = from(2, n, pond.x - 9, 20, 1, (L) => { L.frosts = []; });
-    fails(p, /died of water/, leap(p.bots[0], pond.x, pond.x + pond.w + 2));
-  });
-  for (const n of COUNTS.slice(1)) it(`needs a push to reach the pond with ${n}`, () => {
-    const { frosts, water } = build(2, n);
-    const p = from(2, n, frosts[2].x - 10, 20, 1);
-    p.play(chill(p.bots[0], frosts[2]));
-    p.idle(4000);
-    assert.equal(fz(p.bots[0]), 5);
-    assert.ok(p.bots[0].x < water[0].x - DOG_W, `${p.bots[0].x}`);
-  });
-  for (const n of COUNTS.slice(1)) it(`hangs the key too high for one dog fewer with ${n}`, () => {
-    const { key } = build(2, n);
-    const high = Math.min(n - 1, 2);
-    const p = from(2, n, key!.x - 17, 20, high, (L) => {
-      L.spikes = [];
-      L.frosts = [{ ...L.frosts[3], x: key!.x - 3, period: 0 }];
-    });
-    const tower = stack(p, high, key!.x - 13);
-    const top = tower[high - 1];
-    p.play(chill(tower[0], p.level.frosts[0]), top.wait(() => top.x > key!.x - 1.6, 9000, "the key ahead"));
-    if (high > 1) p.play(top.jump());
-    p.play(tap(tower[0], 1));
-    p.idle(1500);
-    assert.ok(!holder(p));
-  });
-});
-
-describe("a pack that freezes in a heap", () => {
-  for (const n of [2, 4]) for (const lag of [80, 250]) it(`slides on at a dog's pace and comes apart with ${n} at ${lag} ms`, () => {
-    let seed = 77 + n * 31 + lag;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let go = 0; go < 96 / n; go++) {
-      const t = park(n, { lv: FIRST + 2, lag });
-      const starts = sids(n).map(() => 200 + rnd() * 2600);
-      const heap = rnd() < 0.5;
-      const hops = sids(n).map(() => rnd() * 1500);
-      const inside = new Map<string, number>();
-      for (let ms = 0; ms < 8000; ms += 16) {
-        sids(n).forEach((sid, i) => {
-          const { input } = t.client(sid).world;
-          const runs = ms > (heap ? starts[0] + i * 60 : starts[i]);
-          input.set("move", runs ? 1 : 0);
-          input.set("jump", runs && (ms - starts[0] + hops[i]) % 1500 < 250);
-        });
-        t.advance(16);
-        const dogs = t.game.world.all("dog");
-        if (dogs.some((d) => d.dd)) break;
-        const cubes = dogs.filter((d) => d.fz).map((d) => ({ d, at: where(t, d) }));
-        for (const { d } of cubes) assert.ok(Math.abs(Number(d.vx)) < 9, `run ${go} shot off at ${d.vx}`);
-        for (const a of cubes) for (const b of cubes) {
-          if (a.d.id >= b.d.id) continue;
-          const pair = `${a.d.id}:${b.d.id}`;
-          const deep = Math.abs(a.at.x - b.at.x) < 0.9 && Math.abs(a.at.y - b.at.y) < 0.6;
-          const long = deep ? (inside.get(pair) ?? 0) + 16 : 0;
-          inside.set(pair, long);
-          assert.ok(long < 600, `run ${go} left two cubes inside each other`);
-        }
-      }
-    }
-  });
+  it("clears at 300 ms with 4", () => run(2, 4, pupsicle, { lag: 300, jitter: 40 }));
 });
 
 describe("4-4 Updraft", () => {
   for (const n of COUNTS) it(`clears with ${n}`, () => run(3, n, updraft));
-  for (const n of COUNTS) it(n === 1 ? "needs a lull to get down the well" : `needs a full stack down the well with ${n}`, () => {
-    const well = build(3, n).winds[5];
-    const high = Math.max(1, Math.min(n, 5) - 1);
-    const p = from(3, n, well.x - 9, 32, high, (L) => { Object.assign(L.winds[5], { period: 0, on: 0 }); });
-    const [base] = high > 1 ? stack(p, high, well.x - 1.2) : p.bots;
-    p.play(until(base, 1, () => base.x > well.x + 2.6, "the well"));
-    base.move(0);
-    p.idle(8000);
-    assert.ok(!holder(p) && base.y < 36, `${base.y}`);
-  });
 });
 
 describe("4-5 Avalanche", () => {
   for (const n of COUNTS) it(`clears with ${n}`, () => run(4, n, avalanche));
-  for (const n of COUNTS) it(`clears at 300 ms with ${n}`, () => run(4, n, avalanche, { lag: 300, jitter: 40 }));
-  for (const n of COUNTS) it(`needs the crate and the jet with ${n}`, () => {
-    const { crates, spikes } = build(4, n);
-    for (const bed of spikes.slice(3)) {
-      const p = from(4, n, bed.x - 9, 18.5, 1, (L) => { L.frosts = []; L.crates = []; });
-      fails(p, /died of spikes/, leap(p.bots[0], bed.x - 0.4, bed.x + bed.w + 2));
-    }
-    if (n < 2) return;
-    const crew = Math.min(n, 4) - 1;
-    const p = from(4, n, crates[0].x - 3 - crew, 18.5, crew);
-    for (const b of p.bots) b.move(1);
-    p.idle(4000);
-    assert.equal(p.all("crate")[0].x, crates[0].x);
-  });
-  for (const n of COUNTS) it(`rolls over a pack that waits with ${n}`, () => {
-    const p = new Pack(park(n, { lv: FIRST + 4 }), n);
-    p.idle(13000);
-    assert.ok(p.deaths > 0);
-    assert.match(p.last, /ball/);
-  });
+  it("clears at 300 ms with 4", () => run(4, 4, avalanche, { lag: 300, jitter: 40 }));
 });

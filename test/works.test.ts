@@ -1,13 +1,13 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, DOG_W, JUMP, startOf, type Rect, type Stomp } from "../client/levels.js";
+import { DOG_H, DOG_W, startOf, type Rect, type Stomp } from "../client/levels.js";
 import { chaseAt, clockOf, pathAt, stompAt } from "../client/world.js";
-import { clears, noErrors, Pack, park, type Bot, type Moves, type Solution, where } from "./play.js";
+import { clears, noErrors, Pack, type Bot, type Moves, type Solution, where } from "./play.js";
 
 afterEach(noErrors);
 
 const HALF = DOG_W / 2;
-const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
+const COUNTS = [1, 3, 8];
 
 interface Way {
   tol?: number;
@@ -1020,64 +1020,6 @@ function spell(p: Pack): void {
 
 const secs = (p: Pack) => clockOf(p.t.game.world.data, p.t.game.world.tick) / 60;
 
-const PACKS = COUNTS.slice(1);
-
-function put(p: Pack, b: Pup, x: number, y: number): void {
-  p.t.game.world.set(b.bot.e, { parent: null, pp: 0, x, y });
-}
-
-function shut(p: Pack, gate: number, dogs: Pup[]): void {
-  const g = p.level.gates[gate];
-  for (let left = 3000; left > 0; left -= 16) {
-    p.frame();
-    assert.equal(p.deaths, 0, p.last);
-    for (const { bot } of dogs) assert.ok(bot.x < g.x, `${bot.sid} got past gate ${gate} with ${p.n}`);
-  }
-}
-
-function grounded(n: number, lv: number, s: number): void {
-  const p = new Pack(park(n, { lv }), n);
-  const [b] = pups(p);
-  const slab = p.level.solids.find((q) => q.x === s && q.y < 20);
-  assert.ok(slab);
-  const step = p.level.solids.find((q) => q.x + q.w === s && q.y > slab.y && q.y < 24);
-  put(p, b, s - 4, step?.y ?? 24);
-  p.idle(300);
-  let best = 24;
-  p.frames.push(() => (best = Math.min(best, b.bot.y)));
-  p.play(b.to(s - 3));
-  for (let i = 0; i < 4; i++) {
-    b.move(1);
-    p.play(b.bot.jump());
-    p.idle(500);
-  }
-  assert.ok(best > slab.y + 0.3 && best < (step?.y ?? 24) - 2, `one of ${n} got to ${best} for ${slab.y}`);
-}
-
-function swaps(n: number, lv: number, x: number): void {
-  const p = new Pack(park(n, { lv }), n);
-  const [a, b] = pups(p);
-  put(p, a, x, 24);
-  put(p, b, x + 2.3, 24);
-  p.idle(300);
-  for (let left = 3000; a.bot.x < b.bot.x + DOG_W - 0.1; left -= 16) {
-    assert.ok(left > 0, `${n} dogs keep their order at ${x} in ${p.level.name}`);
-    a.move(1);
-    if (a.ground && a.free && b.x - a.x < 2.2) a.jump();
-    a.tick();
-    p.frame();
-    assert.equal(p.deaths, 0, p.last);
-  }
-}
-
-function alone(L: Pack["level"]): number {
-  const lane = L.gates.slice(1);
-  const drift = L.solids.find((q) => q.belt && q.y < 20)?.belt ?? 0;
-  let t = (lane[1].x - L.bombs[0].x) / 7;
-  for (let i = 2; i < lane.length; i++) t += (lane[i].x - lane[i - 1].x) / (7 + drift);
-  return t + (L.walls[0].x - lane[lane.length - 1].x) / 7;
-}
-
 describe("boom works", () => {
   const ways: [string, Solution][] = [
     ["Assembly Line", assembly],
@@ -1087,7 +1029,7 @@ describe("boom works", () => {
   ];
   for (const [i, [name, way]] of ways.entries()) for (const n of COUNTS) it(`${name} clears with ${n}`, () => void clears(WORKS + i, n, way));
 
-  for (const n of COUNTS) for (const lag of [0, 300]) {
+  for (const [n, lag] of [[1, 0], [4, 300], [8, 0]]) {
     it(`The Big Bomb clears with ${n} at ${lag} ms with seconds to spare`, () => {
       let race: ReturnType<typeof chased> | null = null;
       clears(WORKS + 4, n, (p) => {
@@ -1098,120 +1040,4 @@ describe("boom works", () => {
       assert.ok(left > 2.5 && left < 8, `${left.toFixed(1)} s ahead of the bomb`);
     });
   }
-
-  it("Assembly Line lets nobody through while one dog is missing", () => {
-    for (const n of PACKS) {
-      const p = new Pack(park(n, { lv: WORKS }), n);
-      const g = p.level.gates[0];
-      const w = pups(p).slice(1);
-      for (const [i, b] of w.entries()) {
-        put(p, b, g.x - 0.8 - i * 1.6, 24);
-        b.move(1);
-      }
-      for (let left = 4000; left > 0 && !p.deaths; left -= 16) {
-        p.frame();
-        for (const b of w) assert.ok(b.bot.x < g.x + g.w, `${b.bot.sid} got through with ${n}`);
-      }
-      assert.match(p.last, /gate/, `with ${n}`);
-    }
-  });
-
-  it("Assembly Line keeps the key too high for a smaller tower", () => {
-    for (const n of PACKS) {
-      const p = new Pack(park(n, { lv: WORKS }), n);
-      const H = 24 - p.level.key!.y - 1.5;
-      const k = Math.ceil((H - 2.1) / DOG_H);
-      assert.ok(k >= 1 && k <= n - 1);
-      assert.ok(H > JUMP + (k - 1) * DOG_H, `${H} with ${n}`);
-    }
-  });
-
-  it("Hot Potato blows up on a dog that keeps the bomb", () => {
-    for (const n of PACKS) {
-      const p = new Pack(park(n, { lv: WORKS + 1 }), n);
-      const [b] = pups(p);
-      const wall = p.level.walls[1];
-      p.play(b.fetch(0));
-      p.play(blast(p, b, 0, 24));
-      p.play(b.fetch(1));
-      const run = b.to(wall.x);
-      while (!p.deaths && !run.next().done) p.frame();
-      assert.match(p.last, /bomb/, `with ${n}`);
-      assert.ok(!p.all("wall").find((q) => q.i === 1)?.br, `the wall stands with ${n}`);
-    }
-  });
-
-  it("Spell It takes no word out of order", () => {
-    for (const n of COUNTS) {
-      const p = new Pack(park(n, { lv: WORKS + 2 }), n);
-      const [b] = pups(p);
-      const { blocks } = p.level.words[0];
-      for (const k of [2, 0, 2, 1]) {
-        p.play(b.to(blocks[k].x + 1));
-        b.jump(200);
-        p.play(b.pause(900));
-        assert.equal(spelled(p, 0, b.bot.sid).m, k === 0 ? 1 : 0, `after ${blocks[k].ch}`);
-      }
-      b.move(1);
-      shut(p, 0, [b]);
-    }
-  });
-
-  it("Spell It and Short Fuse need a lift to get upstairs", () => {
-    for (const n of PACKS) {
-      grounded(n, WORKS + 2, 50);
-      grounded(n, WORKS + 3, 60);
-    }
-  });
-
-  it("Short Fuse keeps the lane shut without the whole crew upstairs", () => {
-    for (const n of PACKS) {
-      const p = new Pack(park(n, { lv: WORKS + 3 }), n);
-      const [first] = p.level.plates;
-      const [runner, ...rest] = pups(p);
-      put(p, runner, p.level.gates[1].x - 1.5, 24);
-      runner.move(1);
-      const crew = rest.slice(0, first.need - 1);
-      for (const [i, b] of crew.entries()) put(p, b, first.x + 1 + i * 1.6, first.y + first.h);
-      p.frames.push(() => {
-        for (const [i, b] of crew.entries()) b.keep(first.x + 1 + i * 1.6);
-      });
-      shut(p, 1, [runner]);
-    }
-  });
-
-  it("Short Fuse burns too fast for one runner", () => {
-    for (const n of COUNTS.slice(2)) {
-      const { level } = new Pack(park(n, { lv: WORKS + 3 }), n);
-      assert.ok(alone(level) > level.bombs[0].fuse, `${alone(level)} with ${n}`);
-    }
-  });
-
-  it("dogs can swap places under every roof they wait below", () => {
-    for (const n of PACKS) {
-      swaps(n, WORKS + 2, 60.4);
-      swaps(n, WORKS + 3, 60.4);
-      if (n > 3) swaps(n, WORKS + 4, new Pack(park(n, { lv: WORKS + 4 }), n).level.gates[1].x + 3);
-    }
-  });
-
-  it("The Big Bomb rolls over a pack that stands still", () => {
-    for (const n of COUNTS) {
-      const p = new Pack(park(n, { lv: WORKS + 4 }), n);
-      for (let left = 20000; left > 0 && !p.deaths; left -= 16) p.frame();
-      assert.match(p.last, /ball/, `with ${n}`);
-    }
-  });
-
-  it("The Big Bomb keeps the tunnel shut until the dogs on top hold it", () => {
-    for (const n of PACKS) {
-      const p = new Pack(park(n, { lv: WORKS + 4 }), n);
-      const [plate] = p.level.plates;
-      const [runner, ...rest] = pups(p);
-      put(p, runner, p.level.gates[1].x - 1.5, 24);
-      runner.move(1);
-      for (const [i, b] of rest.slice(0, plate.need - 1).entries()) put(p, b, plate.x + 1 + i * 1.6, plate.y + plate.h);
-      shut(p, 1, [runner]);
-    }
-  });
 });

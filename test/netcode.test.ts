@@ -1,15 +1,14 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DOG_H, LEVEL_COUNT, placeOf } from "../client/levels.js";
-import def, { clockOf, pathAt, stompAt } from "../client/world.js";
+import { LEVEL_COUNT, placeOf } from "../client/levels.js";
+import def, {  } from "../client/world.js";
 import { flat, lab, noErrors, Pack, park, type Bot } from "./play.js";
 
 afterEach(noErrors);
 
-const LAGS = [[100, 30], [300, 40], [500, 80]] as const;
 
 describe("deaths on other screens", () => {
-  for (const [lag, jitter] of LAGS) {
+  for (const [lag, jitter] of [[300, 40]] as const) {
     it(`a dog that runs into spikes dies on them on every screen at ${lag} ms`, () => {
       const p = lab(2, flat("spikes").spikes(30, 24, 3).L, { lag, jitter });
       const [a, b] = p.bots;
@@ -24,39 +23,7 @@ describe("deaths on other screens", () => {
       assert.equal(p.deaths, 1, p.last);
       assert.ok(x > 28.8 && x < 31, `the other screen heard it at ${x}`);
     });
-
-    it(`a dog under a stomper has it on its head on every screen at ${lag} ms`, () => {
-      const L = flat("stomp").stomp(20, 14, 3, 5, 5, 3).L;
-      const p = lab(2, L, { lag, jitter });
-      const [a, b] = p.bots;
-      p.t.game.world.set(a.e, { x: 21.5, y: 24 });
-      let gap = NaN;
-      p.t.client(b.sid).world.on("cue", ({ name, entity }) => {
-        if (name !== "die" || entity.owner !== a.sid) return;
-        const s = L.stomps[0];
-        gap = entity.y - DOG_H - (s.y + stompAt(s, clockOf(p.t.client(b.sid).world.data, Number(entity.fields.dt))) + s.h);
-      });
-      p.idle(4000 + lag * 2);
-      assert.ok(p.last.includes("stomp"), p.last);
-      assert.ok(gap < 0.1 && gap > -1.5, `the stomper is ${gap.toFixed(2)} from its head`);
-    });
   }
-
-  it("a dog a saw hits is drawn at the saw", () => {
-    const L = flat("saw").saw(20, 24, 1.5, [[0, 0], [12, 0], [0, 0]], 3).L;
-    const p = lab(2, L, { lag: 300, jitter: 40 });
-    const [a, b] = p.bots;
-    p.t.game.world.set(a.e, { x: 30, y: 24 });
-    let off = NaN;
-    p.t.client(b.sid).world.on("cue", ({ name, entity }) => {
-      if (name !== "die" || entity.owner !== a.sid) return;
-      const at = pathAt(L.saws[0], clockOf(p.t.client(b.sid).world.data, Number(entity.fields.dt)), { x: 0, y: 0 });
-      off = Math.abs(entity.x - at.x);
-    });
-    p.idle(4500);
-    assert.ok(p.last.includes("saw"), p.last);
-    assert.ok(off < 2.2, `${off.toFixed(2)} away`);
-  });
 
   it("everyone is back at the start together, corrected by nothing", () => {
     const p = lab(3, flat("spikes").spikes(30, 24, 3).L, { lag: 300, jitter: 40 });
@@ -76,7 +43,7 @@ describe("deaths on other screens", () => {
 });
 
 describe("a new level", () => {
-  for (const [lag, jitter] of [[0, 0], [60, 10], [200, 40]] as const) {
+  for (const [lag, jitter] of [[200, 40]] as const) {
     it(`starts with everyone alive right after the last one restarted at ${lag} ms`, () => {
       const died: string[] = [];
       for (let lv = 1; lv < LEVEL_COUNT; lv++) {

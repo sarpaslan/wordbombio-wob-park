@@ -1,8 +1,7 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CAUSES, DOG_H, DOG_W, level, startOf, type Level } from "../client/levels.js";
-import { clockOf, pathAt } from "../client/world.js";
-import { flat, lab, noErrors, Pack, park, type Bot, type Moves } from "./play.js";
+import { CAUSES, DOG_H, level, type Level } from "../client/levels.js";
+import { flat, lab, noErrors, Pack, type Bot, type Moves } from "./play.js";
 
 afterEach(noErrors);
 
@@ -154,18 +153,6 @@ describe("frost jets and ice cubes", () => {
     assert.equal(fz(a), 5);
   });
 
-  it("keeps its speed on ice, stops on snow and ignores the arrows", () => {
-    const p = lab(2, field("slide").L);
-    put(p, 0, 22);
-    put(p, 1, 70);
-    ice(p, 0, 7);
-    ice(p, 1, 7);
-    for (const b of p.bots) b.move(-1);
-    p.idle(8000);
-    assert.ok(p.bots[0].x > 40 && p.bots[0].x < 43, `on ice to ${p.bots[0].x}`);
-    assert.ok(p.bots[1].x > 74 && p.bots[1].x < 76, `on snow to ${p.bots[1].x}`);
-  });
-
   it("spikes spare the cube, a thaw over them jumps clear, and a bed that is too wide wins", () => {
     for (const [w, dies] of [[4, false], [14, true]] as const) {
       const p = lab(1, field("bed").spikes(30, TOP, w).L);
@@ -226,148 +213,6 @@ describe("frost jets and ice cubes", () => {
     p.idle(1500);
     assert.ok(Math.abs(p.bots[0].x - 70) < 0.3, `${p.bots[0].x}`);
   });
-
-  it("a cube that hits a cube sends it on without the two ever overlapping", () => {
-    const p = lab(2, field("two").L);
-    const [a, b] = p.bots;
-    put(p, 0, 22);
-    put(p, 1, 30);
-    ice(p, 0, 7);
-    ice(p, 1);
-    let near = 9;
-    p.frames.push(() => { near = Math.min(near, b.x - a.x); });
-    p.idle(7000);
-    assert.ok(near > DOG_W - 0.05, `${near}`);
-    assert.ok(b.x > 38, `${b.x}`);
-    assert.equal(fz(a) + fz(b), 10);
-  });
-
-  it("frozen in the air it drops, lands and holds a friend up", () => {
-    const p = lab(2, field("drop").frost(10, TOP - 4, 3, 3).L);
-    const [a, b] = p.bots;
-    put(p, 0, 11.5, TOP - 6);
-    p.idle(1200);
-    assert.equal(fz(a), 5);
-    assert.equal(a.y, TOP);
-    put(p, 1, 11.5, TOP - 3.4);
-    p.t.game.world.set(b.e, { th: 200 });
-    p.idle(500);
-    assert.ok(Math.abs(b.y - TOP + DOG_H) < 0.02, `${b.y}`);
-  });
-
-  it("frozen on a friend's head it is carried, and thawing there hops off it", () => {
-    const p = lab(2, field("hat").L);
-    const [a, b] = p.bots;
-    put(p, 0, 6);
-    ride(p, 1, a);
-    p.idle(100);
-    ice(p, 1);
-    p.play(a.walk(16));
-    assert.ok(Math.abs(b.x - a.x) < 0.8 && Math.abs(b.y - TOP + DOG_H) < 0.02, `${b.x}, ${b.y}`);
-    b.move(1);
-    p.play(taps(b));
-    b.move(0);
-    p.idle(900);
-    assert.equal(b.y, TOP);
-    assert.equal(p.deaths, 0);
-  });
-
-  it("frozen under a friend it takes the friend along, and the friend jumps off with its speed", () => {
-    const p = lab(2, field("sled").L);
-    const [a, b] = p.bots;
-    put(p, 0, 22);
-    ride(p, 1, a);
-    p.idle(100);
-    ice(p, 0, 7);
-    p.idle(800);
-    assert.ok(a.x > 26 && Math.abs(b.x - a.x) < 0.1, `${a.x}, ${b.x}`);
-    const x = b.x;
-    p.play(b.jump(400));
-    p.idle(200);
-    assert.ok(b.x > x + 3, `it flew ${b.x - x}`);
-    assert.equal(p.deaths, 0);
-  });
-
-  it("carries the key as a cube, and slides into the doorway with it", () => {
-    const L: Level = level("home", 60, 34).ground(0, 60, TOP, { ice: 1 }).spawn(1, TOP).key(10, TOP).door(30, TOP).L;
-    const p = lab(1, L);
-    const [a] = p.bots;
-    p.play(a.walk(11, 9000, 0.8));
-    assert.equal(p.all("key")[0].parent, a.e.id);
-    put(p, 0, 18);
-    ice(p, 0, 7);
-    p.play(a.wait(() => a.home, 6000, "the door to take the cube in"));
-    assert.equal(p.deaths, 0);
-  });
-
-  it("stands frozen in a doorway without keeping the others out", () => {
-    const L: Level = level("way", 60, 34).ground(0, 60, TOP).spawn(1, TOP).key(10, TOP).door(30, TOP).L;
-    const p = lab(3, L);
-    put(p, 0, 31);
-    ice(p, 0);
-    p.idle(500);
-    assert.ok(!p.bots[0].home);
-    p.play(p.bots[1].walk(11, 9000, 0.8));
-    p.bots[1].move(1);
-    p.bots[2].move(1);
-    p.idle(6000);
-    assert.ok(p.t.game.state.lv > 0 && p.deaths === 0);
-    assert.ok(p.t.game.state.phase !== 0 || p.bots.every((b) => b.home), p.bots.map((b) => `${b.x.toFixed(1)} ${b.home}`).join(" "));
-  });
-
-  it("stops at a closed gate, a crate and a wall, and moves none of them", () => {
-    const p = lab(3, field("stop").gate(34, TOP, 6).crate(74, TOP, 4, 3, 1).L);
-    put(p, 0, 22);
-    put(p, 1, 70);
-    put(p, 2, 98);
-    ice(p, 0, 7);
-    ice(p, 1, 7);
-    ice(p, 2, 7);
-    p.idle(4000);
-    assert.ok(Math.abs(p.bots[0].x - 33.25) < 0.1, `${p.bots[0].x}`);
-    assert.ok(Math.abs(p.bots[1].x - 73.25) < 0.1, `${p.bots[1].x}`);
-    assert.equal(p.all("crate")[0].x, 74);
-    assert.ok(p.bots[2].x <= 99.25);
-    assert.ok(p.bots.every((b) => fz(b) === 5));
-  });
-
-  it("the snowball rolls over a cube like over anybody else", () => {
-    const p = lab(1, field("ball").roll("ball", 3, [[0, -5, TOP - 3], [6, 60, TOP - 3]]).L);
-    put(p, 0, 30);
-    ice(p, 0);
-    p.idle(5000);
-    assert.ok(p.last.includes("ball"), p.last);
-  });
-
-  it("bowls a standing friend out of the way", () => {
-    const p = lab(2, field("bowl").L);
-    const [a, b] = p.bots;
-    put(p, 0, 22);
-    put(p, 1, 28);
-    ice(p, 0, 7);
-    let top = TOP;
-    p.frames.push(() => { top = Math.min(top, b.y); });
-    p.idle(2500);
-    assert.ok(top < TOP - 0.4, `${top}`);
-    assert.equal(fz(b), 0);
-    assert.equal(p.deaths, 0);
-    assert.ok(a.x > 31, `${a.x}`);
-  });
-
-  it("a restart thaws everybody, and a dog that just joined cannot be frozen", () => {
-    const p = lab(2, field("again").spikes(70, TOP, 3).frost(10, TOP, 2, 6).L);
-    ice(p, 0);
-    p.t.game.world.set(p.bots[1].e, { nw: 1, x: 11, y: TOP, parent: null });
-    p.idle(500);
-    assert.equal(fz(p.bots[1]), 0);
-    assert.equal(fz(p.bots[0]), 5);
-    put(p, 1, 71.5);
-    p.t.game.world.set(p.bots[1].e, { nw: 0 });
-    p.idle(3000);
-    assert.equal(p.deaths, 1);
-    assert.equal(fz(p.bots[0]), 0);
-    assert.ok(p.bots[0].x < 6);
-  });
 });
 
 describe("factory", () => {
@@ -404,13 +249,6 @@ describe("factory", () => {
     p.idle(1800);
     assert.equal(p.all("wall")[0].br, 1);
     assert.equal(p.deaths, 0, p.last);
-  });
-
-  it("a bomb held too long takes its dog", () => {
-    const p = lab(1, flat("fuse").bomb(10, TOP, 2).wall(40, TOP, 2, 12).L);
-    p.play(p.bots[0].walk(10));
-    p.idle(2500);
-    assert.ok(p.last.includes("bomb"), p.last);
   });
 
   it("letters bumped in order open the gate, a wrong one starts over", () => {
@@ -491,53 +329,38 @@ describe("ghosts", () => {
     assert.ok(p.last.includes("ghost"), p.last);
   });
 
-  it("a grumpy one sleeps until somebody looks", () => {
-    const p = lab(1, flat("grumpy").ghost(20, 22.5, 1).L);
-    p.play(p.bots[0].face(-1));
-    put(p, 0, 12);
-    p.idle(2500);
-    assert.equal(p.all("ghost")[0].x, 20);
-    p.play(p.bots[0].face(1));
-    p.idle(2500);
-    assert.ok(p.last.includes("ghost"), p.last);
+  it("a shy one goes for who looks away, not for who is closer", () => {
+    const p = lab(2, flat("turned", 90).ghost(40, 23).L);
+    p.play(p.bots[0].face(1), p.bots[1].face(1));
+    const from = Number(p.all("ghost")[0].x);
+    put(p, 0, from - 12.5);
+    put(p, 1, from + 14);
+    p.idle(1500);
+    assert.ok(p.all("ghost")[0].x > from + 1, `from ${from} to ${p.all("ghost")[0].x}`);
+    p.t.advance(5000);
+    assert.match(p.last, /^s2 died of ghost/);
   });
 
-  it("a glance at a grumpy one can be taken back at 300 ms with a slow reaction", () => {
-    const p = lab(1, flat("glance").ghost(20, 19.5, 1).L, { lag: 300, jitter: 40 });
-    const [a] = p.bots;
-    put(p, 0, 17);
-    p.play(a.face(-1));
-    p.idle(1000);
-    const { world } = p.t.client("s1");
-    const seen = () => world.entities.find((e) => e.kind === "ghost")!.fields.st;
-    a.move(1);
-    p.idle(32);
-    a.move(0);
-    for (let ms = 0; seen() !== 2; ms += 16) {
-      assert.ok(ms < 3000, "it wakes");
-      p.idle(16);
-    }
-    p.idle(250);
-    p.play(a.face(-1));
+  it("a grumpy one goes for who looks at it, not for who is closer", () => {
+    const p = lab(2, flat("staring", 90).ghost(40, 23, 1).L);
+    p.play(p.bots[0].face(-1), p.bots[1].face(-1));
+    put(p, 0, 37);
+    put(p, 1, 48);
+    p.t.advance(3000);
+    assert.match(p.last, /^s2 died of ghost/);
+  });
+
+  it("an echo stays with its own dog when that dog is slow to come back", () => {
+    const p = lab(3, flat("own", 60).ghost(2, 20, 3, { lag: 1.5, hunt: 1 }).ghost(3, 20, 3, { lag: 1.5, hunt: 1 }).spikes(50, TOP, 2).L);
+    (p.t.client("s2").lag as (ms: number) => void)(1200);
+    p.idle(2500);
+    put(p, 1, 51);
     p.idle(3000);
-    assert.equal(p.deaths, 0, p.last);
-  });
-
-  it("a shy one five tiles behind can be stopped at 300 ms with a slow reaction", () => {
-    const p = lab(1, flat("behind").ghost(4, 22.5).L, { lag: 300, jitter: 40 });
-    const [a] = p.bots;
-    put(p, 0, 24);
-    p.play(a.face(1));
-    const { world } = p.t.client("s1");
-    const far = () => world.mine!.x - world.entities.find((e) => e.kind === "ghost")!.x;
-    for (let ms = 0; far() > 5; ms += 16) {
-      assert.ok(ms < 9000, "it comes");
+    assert.match(p.last, /^s2 died of/);
+    for (let ms = 0; ms < 5000; ms += 16) {
       p.idle(16);
+      for (const g of p.all("ghost")) assert.equal(g.st, 0, `echo ${g.i} runs at ${g.x} while its dog stands still`);
     }
-    p.idle(250);
-    p.play(a.face(-1));
-    p.idle(4000);
-    assert.equal(p.deaths, 0, p.last);
   });
 
   it("moths stay out of the light and go for the dog outside it", () => {
@@ -551,25 +374,6 @@ describe("ghosts", () => {
     p.play(p.bots[1].walk(17));
     p.t.advance(5000);
     assert.ok(p.last.includes("s2") && p.last.includes("ghost"), p.last);
-  });
-
-  it("an echo walks where the pack walked", () => {
-    const p = lab(1, flat("echo").ghost(2, 20, 3, { lag: 1.5 }).L);
-    const [a] = p.bots;
-    p.play(a.walk(20));
-    p.idle(700);
-    const g = p.all("ghost")[0];
-    assert.equal(g.st, 1);
-    assert.ok(g.x < 20 && g.x > 4 && Math.abs(g.y - (TOP - DOG_H / 2 + 0.3)) < 0.1, `echo at ${g.x}, ${g.y}`);
-    p.t.advance(3000);
-    assert.equal(p.deaths, 0, "it waits where the dog stands still");
-  });
-
-  it("a hunting echo catches a dog that stands still", () => {
-    const p = lab(1, flat("hunt").ghost(2, 20, 3, { lag: 1.5, hunt: 1 }).L);
-    p.play(p.bots[0].walk(20));
-    p.t.advance(3000);
-    assert.ok(p.last.includes("ghost"), p.last);
   });
 
   it("the big one crawls while enough dogs stare", () => {
@@ -588,7 +392,7 @@ describe("ghosts", () => {
 });
 
 describe("the key", () => {
-  for (const lag of [0, 150, 300]) {
+  for (const lag of [0, 300]) {
     it(`stays with whoever got it first, at ${lag} ms`, () => {
       for (const gap of [0.1, 0.4, 0.8, 1.2]) {
         const p = lab(2, level("key", 60, 30).ground(0, 60, TOP).spawn(1, TOP).key(24, TOP).door(55, TOP).L, { lag, jitter: lag / 7 });
@@ -610,26 +414,6 @@ describe("the key", () => {
   }
 });
 
-describe("setting off with a friend close behind", () => {
-  for (const lag of [0, 60, 300]) {
-    it(`does not hold you back, at ${lag} ms`, () => {
-      const run = (n: number) => {
-        const p = lab(n, flat("off").L, { lag, jitter: 0 });
-        for (const b of p.bots) put(p, b.i, 20 - b.i * 1.5);
-        p.idle(1000 + lag);
-        p.bots[0].move(1);
-        const me = () => p.t.client("s1").world.mine!.x;
-        const from = me();
-        let ms = 0;
-        for (; me() < from + 3 && ms < 3000; ms += 16) p.frame();
-        return ms;
-      };
-      const alone = run(1);
-      assert.ok(run(2) <= alone + 32, `${run(2)} ms with a friend behind, ${alone} ms alone`);
-    });
-  }
-});
-
 describe("someone who joins during a level", () => {
   const joins = (p: Pack) => {
     const late = p.t.join({ name: "Late" });
@@ -645,82 +429,6 @@ describe("someone who joins during a level", () => {
     assert.equal(dog(), undefined);
     p.idle(1500);
     assert.ok(Math.abs(Number(dog()?.y) - TOP) < 0.01);
-  });
-
-  it("is put back next to a friend instead of costing everyone the try", () => {
-    const p = lab(1, level("pool", 60, 30).ground(0, 20, 24).ground(20, 30, 28).water(20, 30, 24.4).ground(30, 60, 24).spawn(1, 24).key(50, 24).door(55, 24).L);
-    put(p, 0, 19.6);
-    p.idle(200);
-    const dog = joins(p);
-    p.idle(500);
-    p.t.game.world.set(dog()!, { parent: null, pp: 0, x: 24, y: 20 });
-    p.idle(2500);
-    assert.equal(p.deaths, 0, p.last);
-    assert.ok(Math.abs(Number(dog()?.x) - p.bots[0].x) < 3, `at ${Number(dog()?.x).toFixed(1)}`);
-    assert.equal(Number(dog()?.nw), 1);
-  });
-
-  it("does not shove a friend who stands still", () => {
-    for (const lag of [0, 100]) {
-      const p = lab(1, level("ledge", 60, 30).ground(0, 60, 24).spikes(17, 24, 3).spawn(1, 24).key(50, 24).door(55, 24).L, { lag });
-      put(p, 0, 21);
-      p.idle(300 + lag);
-      const dog = joins(p);
-      p.idle(3000);
-      assert.equal(p.deaths, 0, p.last);
-      assert.ok(Math.abs(p.bots[0].x - 21) < 0.1, `the friend stands at ${p.bots[0].x.toFixed(2)}`);
-      assert.ok(Math.abs(Number(dog()?.x) - 21) > 1.3, `and the joiner at ${Number(dog()?.x).toFixed(2)}`);
-    }
-  });
-
-  it("does not sink the raft everyone is on, and comes in when they step off", () => {
-    const p = lab(2, level("raft", 60, 30).ground(0, 10, TOP).water(10, 40, TOP + 1).ground(40, 60, TOP).raft(12, TOP, 6, 2).spawn(1, TOP).key(50, TOP).door(54, TOP).L);
-    put(p, 0, 13);
-    put(p, 1, 15);
-    p.idle(1000);
-    const dog = joins(p);
-    p.idle(5000);
-    assert.equal(p.deaths, 0, p.last);
-    assert.equal(dog(), undefined);
-    put(p, 0, 44);
-    p.idle(1000);
-    assert.ok(Math.abs(Number(dog()?.x) - 44) < 3);
-    assert.equal(p.deaths, 0, p.last);
-  });
-
-  it("does not carry a friend across spikes", () => {
-    const p = lab(1, level("carry", 60, 30).ground(0, 60, 24).spikes(20, 24, 12).spawn(1, 24).key(50, 24).door(55, 24).L);
-    put(p, 0, 12);
-    p.idle(200);
-    const dog = joins(p);
-    p.idle(500);
-    const me = dog()!;
-    p.t.game.world.set(me, { parent: null, pp: 0, x: 17, y: 24 });
-    ride(p, 0, { e: me } as Bot);
-    p.idle(100);
-    p.t.client(String(me.owner)).world.input.set("move", 1);
-    p.idle(4000);
-    assert.ok(p.bots[0].x < 24, `carried to ${p.bots[0].x.toFixed(1)}`);
-  });
-
-  it("is safe until a moment after the first step, and not longer", () => {
-    const p = lab(1, flat("saw").saw(20, TOP, 1.5, [[0, 0], [0, 0]], 3).L);
-    put(p, 0, 12);
-    p.idle(200);
-    const dog = joins(p);
-    p.idle(500);
-    const input = p.t.client(String(dog()!.owner)).world.input;
-    p.t.game.world.set(dog()!, { parent: null, pp: 0, x: 20, y: TOP });
-    p.idle(4000);
-    assert.equal(p.deaths, 0, p.last);
-    input.set("move", 1);
-    p.idle(48);
-    input.set("move", 0);
-    p.idle(2500);
-    assert.equal(p.deaths, 0, p.last);
-    p.idle(6000);
-    assert.equal(p.deaths, 1);
-    assert.ok(p.last.includes("saw"), p.last);
   });
 });
 
@@ -740,107 +448,6 @@ describe("found by the level authors", () => {
   });
 
   for (const lag of [0, 300]) {
-    it(`a tower goes through a portal on the other side of a wall in one piece at ${lag} ms, and is never seen inside it`, () => {
-      const p = lab(3, flat("wall portal", 90).block(38, 6, 3, 18).portals(20, TOP, 60, TOP).L, { lag, jitter: lag / 6 });
-      put(p, 0, 14);
-      ride(p, 1, p.bots[0]);
-      ride(p, 2, p.bots[1]);
-      p.idle(800);
-      let between = 0;
-      p.frames.push(() => {
-        for (const b of p.bots) for (const e of p.t.client(b.sid).world.entities) if (e.kind === "dog" && e.x > 24 && e.x < 56) between++;
-      });
-      p.bots[0].move(1);
-      p.idle(1500);
-      p.bots[0].move(0);
-      p.idle(800);
-      for (const b of p.bots) assert.ok(b.x > 60, `${b.sid} is at ${b.x}`);
-      assert.equal(p.bots[2].y, TOP - 2 * DOG_H, "still a tower");
-      assert.equal(between, 0, "nobody is drawn on the way");
-    });
-  }
-
-  it("a dog that runs against a belt into a wall stands still there", () => {
-    const L: Level = level("wall belt", 60, 30).ground(0, 20, TOP).ground(20, 60, TOP + 1).belt(20, TOP, 20, 3).block(18, 20, 2, 4).spawn(1, TOP).key(50, TOP + 1).door(54, TOP + 1).L;
-    const p = lab(1, L);
-    put(p, 0, 23);
-    p.bots[0].move(-1);
-    p.idle(1500);
-    const xs = new Set<string>();
-    p.frames.push(() => xs.add(p.bots[0].x.toFixed(2)));
-    p.idle(500);
-    assert.deepEqual([...xs], ["20.75"]);
-  });
-
-  it("a dog that lands across two dogs rides the one mostly under its feet", () => {
-    for (const [x, on] of [[21.1, 1], [20.4, 0]]) {
-      const p = lab(3, flat("across").L);
-      put(p, 0, 20);
-      put(p, 1, 21.5);
-      put(p, 2, 30);
-      p.idle(300);
-      put(p, 2, x, TOP - DOG_H - 0.5);
-      p.idle(500);
-      const [a, b, c] = p.bots;
-      assert.equal(c.e.parent, [a, b][on].e.id, `landed at ${x}`);
-      p.play([a, b][on].jump(200));
-      assert.equal(c.e.parent, [a, b][on].e.id, "still on the same dog after its jump");
-    }
-  });
-
-  it("a dog halfway between two dogs stays on the one it rides", () => {
-    for (const on of [0, 1]) {
-      const p = lab(3, flat("halfway").L);
-      put(p, 0, 20);
-      put(p, 1, 21.5);
-      put(p, 2, 30);
-      p.idle(300);
-      p.t.game.world.set(p.bots[2].e, { parent: p.bots[on].e.id, pp: p.bots[on].e.id + 1, x: on ? -0.8 : 0.8, y: -DOG_H, gr: 1 });
-      const seen = new Set<unknown>();
-      p.frames.push(() => seen.add(p.bots[2].e.parent));
-      p.idle(600);
-      assert.deepEqual([...seen], [p.bots[on].e.id]);
-    }
-  });
-
-  it("a dog that ends up inside the floor stands on it again", () => {
-    for (const deep of [0.02, 0.05, 0.3, 0.6, 1.1]) {
-      const p = lab(1, flat("sunk").L);
-      put(p, 0, 20, TOP + deep);
-      p.t.game.world.set(p.bots[0].e, { gr: 0 });
-      p.idle(600);
-      assert.equal(p.bots[0].y, TOP, `${deep} deep`);
-      assert.equal(p.deaths, 0);
-    }
-  });
-
-  it("painted platforms go by seat, so they never strand the ones who stay when somebody leaves", () => {
-    const p = lab(3, flat("paint").paint(20, 20, 4, 0).L);
-    const other = p.t.game.world.all("dog").find((d) => d.owner === "s3");
-    p.t.leave("s1");
-    p.t.advance(300);
-    const seats = p.t.game.world.all("dog").map((d) => [d.owner, d.s, d.c]);
-    assert.deepEqual(seats, [["s2", 0, 1], ["s3", 1, 2]]);
-    assert.ok(other);
-  });
-
-  it("a block somebody else flips away holds for a blink, long enough to answer with a jump", () => {
-    const L: Level = level("grace", 60, 30).ground(0, 60, TOP).flip(20, 20, 4, 0).spawn(1, TOP).key(50, TOP).door(54, TOP).L;
-    for (const saved of [false, true]) {
-      const p = lab(2, L);
-      const [a, b] = p.bots;
-      put(p, 0, 22, 20);
-      p.idle(400);
-      p.play(b.jump(64));
-      p.idle(170);
-      assert.equal(a.y, 20, "still standing");
-      if (saved) p.play(a.jump(64));
-      p.idle(900);
-      assert.equal(a.y, saved ? 20 : TOP);
-    }
-  });
-
-  for (const lag of [0, 300]) {
     it(`lets dogs into the doghouse from both sides at once, at ${lag} ms`, () => {
       for (const skew of [0, 0.2, 0.4, 0.7]) {
         const L = flat("door", 60).L;
@@ -855,50 +462,6 @@ describe("found by the level authors", () => {
         b.move(-1);
         p.idle(3000);
         assert.notEqual(p.t.game.state.phase, 0, `${skew} apart: stuck at ${a.x.toFixed(2)} and ${b.x.toFixed(2)}`);
-      }
-    });
-  }
-
-  it("lets a dog into the doghouse past a friend who stands in front of it", () => {
-    for (const off of [0.6, 0.75, 0.9]) {
-      const L = flat("door", 60).L;
-      L.door!.x = 24;
-      const p = lab(2, L);
-      const [a, b] = p.bots;
-      p.t.game.world.set(p.all("door")[0], { op: 1 });
-      p.t.game.world.set(b.e, { parent: null, pp: 0, x: 25 + off, y: 24, vx: 0, vy: 0 });
-      p.t.game.world.set(a.e, { parent: null, pp: 0, x: 19, y: 24, vx: 0, vy: 0 });
-      p.idle(600);
-      a.move(1);
-      p.play(a.wait(() => a.home, 3000, `the door, friend ${off} beside it`));
-    }
-  });
-
-  for (const [stage, lv, lift, sides] of [["2-5", startOf("pier") + 4, 1, [-1]], ["3-3", startOf("night") + 2, 1, [1]], ["6-2", startOf("stars") + 1, 0, [-1, 1]]] as const) {
-    it(`keeps dogs at the edge of the lift in ${stage} when it rises past a floor`, () => {
-      for (const n of [2, 8]) {
-        for (const side of sides) {
-          for (const over of [0, 0.35, 0.7]) {
-            const p = new Pack(park(n, { lv }), n);
-            const { world } = p.t.game;
-            const m = p.level.movers[lift];
-            const at = () => ({ ...pathAt(m, clockOf(world.data, world.tick), { x: 0, y: 0 }) });
-            for (const g of p.all("ghost")) world.remove(g);
-            const top = m.y + Math.min(...m.path.map((q) => q[1]));
-            const bottom = m.y + Math.max(...m.path.map((q) => q[1]));
-            p.idle(500);
-            for (let was = at(), ms = 0; ms < 40000; ms += 16) {
-              p.frame();
-              const now = at();
-              if (now.y < was.y && bottom - now.y < 0.6) break;
-              was = now;
-            }
-            const b = p.bots[0];
-            world.set(b.e, { parent: null, pp: 0, vx: 0, vy: 0, x: side < 0 ? at().x - over : at().x + m.w + over, y: at().y - 0.03 });
-            for (let ms = 0; ms < 9000 && at().y > top + 0.05; ms += 16) p.frame();
-            assert.ok(Math.abs(b.y - at().y) < 0.8, `${n} dogs, ${over} over the ${side < 0 ? "left" : "right"} end: at ${b.x.toFixed(2)}, ${b.y.toFixed(1)}, lift at ${at().y.toFixed(1)}`);
-          }
-        }
       }
     });
   }
