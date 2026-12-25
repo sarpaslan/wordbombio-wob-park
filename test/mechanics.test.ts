@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { CAUSES, DOG_H, level, type Level } from "../client/levels.js";
-import { flat, lab, noErrors, Pack, type Bot, type Moves } from "./play.js";
+import { flat, lab, noErrors, Pack, where, type Bot, type Moves } from "./play.js";
 
 afterEach(noErrors);
 
@@ -429,6 +429,21 @@ describe("someone who joins during a level", () => {
     assert.equal(dog(), undefined);
     p.idle(1500);
     assert.ok(Math.abs(Number(dog()?.y) - TOP) < 0.01);
+  });
+
+  it("lands beside a friend who rides a lift, where the lift is now", () => {
+    const p = lab(1, flat("ferry").lift(20, TOP - 6, 6, [[0, 0], [12, 0], [12, 0], [12, 0], [12, 0]], 8).L);
+    const lift = p.all("lift")[0];
+    p.t.game.world.set(p.bots[0].e, { parent: lift.id, pp: lift.id + 1, x: 3, y: 0, vx: 0, vy: 0, gr: 1 });
+    p.idle(2500);
+    assert.equal(p.bots[0].e.parent, lift.id);
+    const dog = joins(p);
+    p.idle(300);
+    const mine = dog();
+    assert.ok(mine);
+    const spot = where(p.t, mine);
+    const friend = where(p.t, p.bots[0].e);
+    assert.ok(friend.x > 30 && Math.hypot(spot.x - friend.x, spot.y - friend.y) < 2, `${JSON.stringify(spot)} by ${JSON.stringify(friend)}`);
   });
 });
 
