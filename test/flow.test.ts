@@ -2,7 +2,7 @@ import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { CAUSES, LEVEL_COUNT, startOf } from "../client/levels.js";
 import { levelOf } from "../client/world.js";
-import { DEATH_MS, LEVEL_PTS, options, Park, PHASE } from "../src/park.js";
+import { DEATH_MS, LEVEL_PTS, options, PHASE } from "../src/park.js";
 import { dogOf, flatten, noErrors, Pack, park, type Game, type Saved } from "./play.js";
 
 flatten();
@@ -103,28 +103,19 @@ describe("a match", () => {
     assert.equal(t.game.world.all("dog").length, 2);
   });
 
-  it("carries on with the level and the points when the process comes back", () => {
-    const t = park(2, { lv: 3 });
-    const { game } = t;
-    const { pts, deaths } = structuredClone(game.state);
+  it("carries on with the level, the points and everyone's colour when the process comes back", () => {
+    const t = park(3, { lv: 3 });
+    const { pts, deaths } = structuredClone(t.game.state);
     assert.ok(Object.values(pts).some((n) => n > 0));
-    let start = () => {};
-    const back = new Proxy(game, {
-      get(g, key) {
-        if (key === "resumed") return true;
-        if (key === "on") return (name: "start", listener: () => void) => (name === "start" ? void (start = listener) : g.on(name, listener));
-        const value = Reflect.get(g, key, g);
-        return typeof value === "function" ? value.bind(g) : value;
-      },
-      set: (g, key, v) => Reflect.set(g, key, v, g),
-    });
-    new Park(back as typeof game, { submit: () => Promise.resolve("saved") });
-    start();
-    t.advance(300);
-    const s = game.state;
+    const colours = ({ game }: Game) => game.world.all("dog").map((d) => [d.owner, d.c]);
+    const before = colours(t);
+    const back = t.restart();
+    back.advance(300);
+    const s = back.game.state;
     assert.deepEqual([s.lv, s.pts, s.deaths], [3, pts, deaths]);
-    assert.equal(game.world.all("dog").length, 2);
-    assert.equal(game.world.data?.lv, 3);
+    assert.deepEqual(colours(back), before);
+    assert.equal(back.game.world.data?.lv, 3);
+    assert.deepEqual(back.errors, []);
   });
 });
 

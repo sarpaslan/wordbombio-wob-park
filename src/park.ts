@@ -60,7 +60,9 @@ export class Park {
       back = false;
     });
     game.on("stop", () => this.clear());
-    game.on("join", ({ player }) => this.seat(player));
+    game.on("join", ({ player }) => {
+      if (!back) this.seat(player);
+    });
     game.on("change", ({ player }) => this.seat(player));
     game.on("leave", ({ player }) => this.unseat(player.sid));
     game.on("input", ({ player, name }) => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildLevel, CHAPTERS, DOG_H, DOG_W, placeOf, startOf, type Level, type Rect } from "../client/levels.js";
 import { SONGS } from "../client/levels/songs.js";
 import { beatAt, beatX, clockOf, itemsOf, levelOf, runX, slamAt } from "../client/world.js";
-import { LEVEL_PTS, Park, PHASE } from "../src/park.js";
+import { LEVEL_PTS, PHASE } from "../src/park.js";
 import { dogOf, noErrors, park, sids, type Game } from "./play.js";
 
 afterEach(noErrors);
@@ -174,27 +174,19 @@ for (const id of IDS) {
     });
 
     it("goes on in the middle when the process comes back", () => {
-      const { t, L, band } = start(id, 2);
+      const first = start(id, 2);
+      const { L } = first;
+      for (const sid of sids(2)) first.band.plays(sid, way(L));
+      first.band.toBeat(70);
+      const { at } = first.t.game.world.data ?? { at: 0 };
+      const t = first.t.restart();
+      const band = new Band(t);
       for (const sid of sids(2)) band.plays(sid, way(L));
-      band.toBeat(70);
-      const { game } = t;
-      const { at } = game.world.data ?? { at: 0 };
-      let begin = () => {};
-      const back = new Proxy(game, {
-        get(g, key) {
-          if (key === "resumed") return true;
-          if (key === "on") return (name: "start", listener: () => void) => (name === "start" ? void (begin = listener) : g.on(name, listener));
-          const value = Reflect.get(g, key, g);
-          return typeof value === "function" ? value.bind(g) : value;
-        },
-        set: (g, key, v) => Reflect.set(g, key, v, g),
-      });
-      new Park(back as typeof game, { submit: () => Promise.resolve("saved") });
-      begin();
-      assert.equal(game.world.data?.at, at);
+      assert.equal(t.game.world.data?.at, at);
       band.toEnd();
       for (const sid of sids(2)) assert.equal(band.got(sid), itemsOf(L).length);
-      assert.equal(game.world.all("dog").length, 2);
+      assert.equal(t.game.world.all("dog").length, 2);
+      assert.deepEqual(t.errors, []);
     });
   });
 }
