@@ -122,6 +122,28 @@ describe("a match", () => {
     assert.equal(back.game.world.data?.lv, 3);
     assert.deepEqual(back.errors, []);
   });
+
+  it("gives somebody who comes back during the match their points, also when the process restarts meanwhile", () => {
+    const t = park(3, { lv: 3 });
+    const { s1 } = t.game.state.pts;
+    t.game.world.set(dogOf(t, "s1"), { x: 20, y: 40 });
+    t.advance(DEATH_MS + 1000);
+    t.leave("s1");
+    t.advance(500);
+    const once = t.join({ name: "P1", userId: "u1", spectating: true });
+    t.change(once.sid, { spectating: false });
+    t.advance(500);
+    assert.equal(t.game.state.pts[once.sid], s1);
+    assert.deepEqual(t.game.state.blame, { [once.sid]: 1 });
+    t.leave(once.sid);
+    const back = t.restart();
+    back.advance(300);
+    const twice = back.join({ name: "P1", userId: "u1" });
+    back.advance(500);
+    assert.ok(s1 > 0);
+    assert.deepEqual(back.game.state.pts, { s2: s1, s3: s1, [twice.sid]: s1 });
+    assert.deepEqual(back.errors, []);
+  });
 });
 
 describe("the leaderboards", () => {

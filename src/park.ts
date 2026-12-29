@@ -28,6 +28,7 @@ export interface ParkState {
   why: number;
   deaths: number;
   blame: Record<string, number>;
+  ids: Record<string, string>;
 }
 
 export type ParkGame = HostedGame<ParkState, Record<string, never>, typeof options, ParkData>;
@@ -78,11 +79,9 @@ export class Park {
   private begin(): void {
     this.slots.clear();
     this.moving = false;
-    for (const p of this.game.seated) this.claim(p.sid);
-    const pts: Record<string, number> = {};
-    for (const sid of this.slots.keys()) pts[sid] = 0;
     const now = this.game.now();
-    this.game.state = { lv: 0, n: 1, at: now, t0: now, phase: PHASE.play, redo: [], pts, tries: 0, who: "", why: -1, deaths: 0, blame: {} };
+    this.game.state = { lv: 0, n: 1, at: now, t0: now, phase: PHASE.play, redo: [], pts: {}, tries: 0, who: "", why: -1, deaths: 0, blame: {}, ids: {} };
+    for (const p of this.game.seated) if (this.claim(p.sid) !== null) this.carry(p);
     this.load(0);
     this.game.every(CHECK_MS, () => this.check());
   }
@@ -91,6 +90,8 @@ export class Park {
     const s = this.game.state;
     if (!s || !levelOf({ lv: s.lv, n: 1 })) return this.begin();
     const here = this.game.seated;
+    s.ids ??= {};
+    for (const p of here) this.carry(p);
     for (const d of this.world.all("dog")) if (d.owner && here.some((p) => p.sid === d.owner)) this.slots.set(d.owner, Number(d.c));
     if (this.playing(s)) return this.pickUp(s);
     for (const p of here) this.claim(p.sid);
@@ -210,10 +211,23 @@ export class Park {
     const slot = this.claim(player.sid);
     if (slot === null) return;
     this.chapter.whole = false;
-    this.game.state.pts[player.sid] ??= 0;
+    this.carry(player);
     if (this.game.state.phase !== PHASE.play || this.moving) return;
     if (levelOf(this.world.data)?.song) this.join(player.sid, slot);
     else this.wait(player.sid);
+  }
+
+  private carry({ sid, userId }: HostedPlayer): void {
+    const { pts, blame, ids } = this.game.state;
+    const was = userId && ids[userId];
+    if (was && was !== sid) {
+      for (const list of [pts, blame]) {
+        if (was in list) list[sid] = list[was];
+        delete list[was];
+      }
+    }
+    if (userId) ids[userId] = sid;
+    pts[sid] ??= 0;
   }
 
   private dog(sid: string) {

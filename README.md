@@ -104,7 +104,7 @@ A chapter counts only when the same pack cleared all five levels: a late joiner 
 - `wb.avatar(sid)` and `wb.players` for the name tags with avatar pictures over every dog, and `wb.profile(sid)` when one is clicked.
 - The game's own music looped with `wb.playLoop(file, { volume, start, end, music })`: one orchestral arrangement of Word Bomb's theme for every chapter. Its own effects play at `wb.volume`. The two songs of the music levels play through Web Audio instead, locked to `world.tick`. All music starts at the player's Music level in Word Bomb (`music: true`, `wb.musicVolume`), and from the first click on the Music button that button decides, against `wb.masterVolume`.
 - Leaderboards (`bot.boards`): the fastest clear of each chapter by pack size.
-- Results: `game.end({ ranking, outcome: "win", scores })` with points for cleared levels.
+- Results: `game.end({ ranking, outcome: "win", scores })` with points for cleared levels, which a player who leaves and comes back during the match keeps.
 - `wb.now()` for the level clock, and `@wordbombio/sdk/testing` with lag and jitter for the tests.
 
 ## Files
