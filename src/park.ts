@@ -78,7 +78,7 @@ export class Park {
   private begin(): void {
     this.slots.clear();
     this.moving = false;
-    for (const p of this.game.seated) if (this.slots.size < SEATS) this.slots.set(p.sid, this.slots.size);
+    for (const p of this.game.seated) this.claim(p.sid);
     const pts: Record<string, number> = {};
     for (const sid of this.slots.keys()) pts[sid] = 0;
     const now = this.game.now();
@@ -90,8 +90,10 @@ export class Park {
   private resume(): void {
     const s = this.game.state;
     if (!s || !levelOf({ lv: s.lv, n: 1 })) return this.begin();
+    const here = this.game.seated;
+    for (const d of this.world.all("dog")) if (d.owner && here.some((p) => p.sid === d.owner)) this.slots.set(d.owner, Number(d.c));
     if (this.playing(s)) return this.pickUp(s);
-    for (const p of this.game.seated) if (this.slots.size < SEATS) this.slots.set(p.sid, this.slots.size);
+    for (const p of here) this.claim(p.sid);
     this.game.every(CHECK_MS, () => this.check());
     if (s.phase === PHASE.finish) {
       this.moving = true;
@@ -110,15 +112,11 @@ export class Park {
   }
 
   private pickUp(s: ParkState): void {
-    const here = this.game.seated;
-    for (const d of this.world.all("dog")) {
-      if (d.owner && here.some((p) => p.sid === d.owner)) this.slots.set(d.owner, Number(d.c));
-      else this.world.remove(d);
-    }
+    for (const d of this.world.all("dog")) if (!d.owner || !this.slots.has(d.owner)) this.world.remove(d);
     s.redo = [];
     this.chapter.whole = false;
     this.game.every(CHECK_MS, () => this.check());
-    for (const p of here) this.seat(p);
+    for (const p of this.game.seated) this.seat(p);
   }
 
   private clear(): void {
@@ -197,14 +195,20 @@ export class Park {
     this.world.spawn("dog", { owner: sid, c: slot, s: this.free(), x: runX(L, clock), y: drop.y, rs: data.run, bb: tick + drop.ticks });
   }
 
-  private seat(player: HostedPlayer): void {
-    if (!this.game.started || !this.world.data) return;
-    if (player.spectating) return this.unseat(player.sid);
-    if (this.slots.has(player.sid) || this.slots.size >= SEATS) return;
+  private claim(sid: string): number | null {
+    if (this.slots.has(sid) || this.slots.size >= SEATS) return null;
     const taken = new Set(this.slots.values());
     let slot = 0;
     while (taken.has(slot)) slot++;
-    this.slots.set(player.sid, slot);
+    this.slots.set(sid, slot);
+    return slot;
+  }
+
+  private seat(player: HostedPlayer): void {
+    if (!this.game.started || !this.world.data) return;
+    if (player.spectating) return this.unseat(player.sid);
+    const slot = this.claim(player.sid);
+    if (slot === null) return;
     this.chapter.whole = false;
     this.game.state.pts[player.sid] ??= 0;
     if (this.game.state.phase !== PHASE.play || this.moving) return;

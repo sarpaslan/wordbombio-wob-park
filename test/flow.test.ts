@@ -105,10 +105,15 @@ describe("a match", () => {
 
   it("carries on with the level, the points and everyone's colour when the process comes back", () => {
     const t = park(3, { lv: 3 });
+    t.leave("s1");
+    t.advance(500);
+    const late = t.join({ name: "Late" });
+    t.advance(1000);
     const { pts, deaths } = structuredClone(t.game.state);
     assert.ok(Object.values(pts).some((n) => n > 0));
-    const colours = ({ game }: Game) => game.world.all("dog").map((d) => [d.owner, d.c]);
+    const colours = ({ game }: Game) => Object.fromEntries(game.world.all("dog").map((d) => [d.owner, d.c]));
     const before = colours(t);
+    assert.deepEqual(before, { s2: 1, s3: 2, [late.sid]: 0 });
     const back = t.restart();
     back.advance(300);
     const s = back.game.state;
