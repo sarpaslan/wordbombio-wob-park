@@ -79,6 +79,7 @@ let tunes = null;
 let started = false;
 let song = "";
 let own = null;
+let asked = false;
 const buffers = new Map();
 const last = new Map();
 const hums = new Map();
@@ -130,7 +131,8 @@ export function initSound() {
   if (window.wb && typeof window.wb.on === "function") {
     window.wb.on("volume", () => {
       turn(master, volume());
-      turn(tunes, tuned());
+      if (asked && window.wb.masterVolume > 0) setMusic(true);
+      else turn(tunes, tuned());
     });
   }
 }
@@ -261,14 +263,16 @@ export function playMusic(id) {
   }
 }
 
-export const musicOn = () => (own ?? window.wb.musicVolume) > 0;
+export const musicOn = () => asked || (own ?? window.wb.musicVolume) > 0;
 
 export function setMusic(on) {
   const { wb } = window;
-  own = on ? (wb.masterVolume && wb.musicVolume / wb.masterVolume) || 1 : 0;
+  asked = on && wb.masterVolume === 0;
+  if (asked) own = null;
+  else own = on ? wb.musicVolume / wb.masterVolume || 1 : 0;
   turn(tunes, tuned());
   const m = MUSIC[song];
-  if (m) wb.playLoop(fileOf(song), { volume: m.volume, fade: TURN, start: m.start, end: m.end, music: own });
+  if (m) wb.playLoop(fileOf(song), { volume: m.volume, fade: TURN, start: m.start, end: m.end, music: own ?? true });
 }
 
 export function resumeMusic() {
