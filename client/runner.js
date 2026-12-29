@@ -374,7 +374,7 @@ export function stepRun(dt, now) {
     rewind(P.end ? 0 : R.beat);
   }
   last = R.beat;
-  if (P.end && R.tick < P.data.at) stopSong();
+  if (!window.wb.started || (P.end && R.tick < P.data.at)) stopSong();
   else followSong(L.song, R.sec, now);
   follow(dt);
   settle();

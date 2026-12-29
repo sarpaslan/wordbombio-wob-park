@@ -15,6 +15,7 @@ const SOFT = 0.4;
 const small = window.matchMedia("(pointer: coarse)").matches;
 
 const kept = new Map();
+const live = new Set();
 export const S = { id: "", on: false, off: 0, rate: 1, jumps: 0, open: true };
 
 let play = null;
@@ -127,7 +128,11 @@ function voice(audio, buffer, to, at, from, rate, fade) {
   g.gain.linearRampToValueAtTime(1, at + fade);
   src.connect(g).connect(to);
   src.start(at, from);
-  src.onended = () => g.disconnect();
+  live.add(src);
+  src.onended = () => {
+    g.disconnect();
+    live.delete(src);
+  };
   return { src, g };
 }
 
@@ -170,9 +175,18 @@ function bend(audio, rate) {
   for (const v of play.voices) v.src.playbackRate.setValueAtTime(rate, t);
 }
 
+export function cutSong() {
+  for (const src of live) src.stop();
+  live.clear();
+  play = null;
+  S.on = false;
+  steady = 0;
+}
+
 export function stopSong(fade = 0.35) {
   const b = bus();
-  if (b) end(b.audio, fade);
+  if (!b) return cutSong();
+  end(b.audio, fade);
   steady = 0;
 }
 

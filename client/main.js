@@ -6,7 +6,7 @@ import { COLORS } from "./sprites.js";
 import { V, blit, canvas as view, eye, follow, fresh, g, near, resize, seen, shake } from "./view.js";
 import { P, attach, compose, listen, recOf } from "./picture.js";
 import { drawRun, drawRunBack, R, runCue, setRun, stepRun } from "./runner.js";
-import { dropSongs, fetchSong, readySong, stopSong } from "./song.js";
+import { cutSong, dropSongs, fetchSong, readySong, stopSong } from "./song.js";
 import { SONGS } from "./levels/songs.js";
 import { drawBackdrop, drawLayer, drawWater, loaded, motes, redoSky, setScene } from "./scene.js";
 import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads, drawMoving, drawWinds, setProps, springHit, stirred, toss, trapHit, useHints } from "./props.js";
@@ -674,7 +674,10 @@ async function main() {
     wb.on("volume", () => {
       if (tuneOn !== musicOn()) buttons();
     });
-    wb.on("stop", () => stopSong());
+    wb.on("stop", () => {
+      stopHums();
+      cutSong();
+    });
     wb.on("players", () => {
       const keep = new Set();
       for (const p of wb.players || []) if (wb.player(p.sid)) keep.add(p.sid);
