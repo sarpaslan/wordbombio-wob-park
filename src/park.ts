@@ -39,7 +39,6 @@ export const CLEAR_MS = 2600;
 export const CHAPTER_MS = 4200;
 export const FINISH_MS = 5600;
 export const LEVEL_PTS = 100;
-const AGAIN_MS = 3000;
 const CHECK_MS = 200;
 const WAIT_MS = 3000;
 const BOARD_MS = 30000;
@@ -74,14 +73,10 @@ export class Park {
     });
   }
 
-  private seated(): HostedPlayer[] {
-    return [...this.game.players.values()].filter((p) => !p.spectating);
-  }
-
   private begin(): void {
     this.slots.clear();
     this.moving = false;
-    for (const p of this.seated()) if (this.slots.size < SEATS) this.slots.set(p.sid, this.slots.size);
+    for (const p of this.game.seated) if (this.slots.size < SEATS) this.slots.set(p.sid, this.slots.size);
     const pts: Record<string, number> = {};
     for (const sid of this.slots.keys()) pts[sid] = 0;
     const now = this.game.now();
@@ -94,7 +89,7 @@ export class Park {
     const s = this.game.state;
     if (!s || !levelOf({ lv: s.lv, n: 1 })) return this.begin();
     if (this.playing(s)) return this.pickUp(s);
-    for (const p of this.seated()) if (this.slots.size < SEATS) this.slots.set(p.sid, this.slots.size);
+    for (const p of this.game.seated) if (this.slots.size < SEATS) this.slots.set(p.sid, this.slots.size);
     this.game.every(CHECK_MS, () => this.check());
     if (s.phase === PHASE.finish) {
       this.moving = true;
@@ -113,7 +108,7 @@ export class Park {
   }
 
   private pickUp(s: ParkState): void {
-    const here = this.seated();
+    const here = this.game.seated;
     for (const d of this.world.all("dog")) {
       if (d.owner && here.some((p) => p.sid === d.owner)) this.slots.set(d.owner, Number(d.c));
       else this.world.remove(d);
@@ -333,7 +328,7 @@ export class Park {
     const next = lv + 1;
     const chapterEnd = lastPart(lv);
     if (chapterEnd && this.chapter.whole) {
-      const pack = this.seated().filter((p) => this.slots.has(p.sid));
+      const pack = this.game.seated.filter((p) => this.slots.has(p.sid));
       saveTime(this.scores, placeOf(lv).chapter, pack, this.chapter.ms);
     }
     if (next >= LEVEL_COUNT) {
@@ -345,13 +340,11 @@ export class Park {
     this.game.after(chapterEnd ? CHAPTER_MS : CLEAR_MS, () => this.load(next));
   }
 
-  private finish(): void {
+  private finish(): Promise<void> {
     const s = this.game.state;
     const ranking = [...this.slots.keys()].sort((a, b) => (s.pts[b] ?? 0) - (s.pts[a] ?? 0));
     const scores: Record<string, number> = {};
     for (const sid of ranking) scores[sid] = s.pts[sid] ?? 0;
-    void this.game.end({ ranking, outcome: "win", scores }).catch(() => {
-      if (this.game.started && s.phase === PHASE.finish) this.game.after(AGAIN_MS, () => this.finish());
-    });
+    return this.game.end({ ranking, outcome: "win", scores });
   }
 }
