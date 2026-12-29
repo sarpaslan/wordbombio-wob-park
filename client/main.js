@@ -15,7 +15,7 @@ import { drawBall, drawBallMark, drawGhosts, setGhosts } from "./ghosts.js";
 import { drawHud, drawIris, drawOffscreen, drawStale, setHud } from "./hud.js";
 import { bubbles } from "./bubbles.js";
 import { bubbleSpot, clearNames, drawTags, forget, nameClicks, redoTags, setTagHeight, showCursor } from "./tags.js";
-import { hush, initSound, playMusic, resumeMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
+import { hush, initSound, musicOn, playMusic, resumeMusic, setMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
 import * as fx from "./fx.js";
 
 const wb = window.wb;
@@ -34,6 +34,7 @@ const FLAKE = { angle: Math.PI * 0.6, spread: 0.4, speed: 16, life: 3600, gravit
 let world = null;
 let lastNow = 0;
 let tagsOn = true;
+let tuneOn = true;
 let openAt = -1e9;
 let shutAt = Infinity;
 let recut = 0;
@@ -388,9 +389,11 @@ function iconUrl(name) {
 
 function buttons() {
   if (typeof wb.setButtons !== "function") return;
+  tuneOn = musicOn();
   wb.setButtons([
     { id: "restart", label: "Restart level (R)", icon: iconUrl("restart"), onClick: restarting },
     { id: "names", label: "Name tags", icon: iconUrl("tag"), on: tagsOn, onClick: (on) => (tagsOn = on) },
+    { id: "music", label: "Music", icon: iconUrl("music"), on: tuneOn, onClick: (on) => setMusic((tuneOn = on)) },
   ]);
 }
 
@@ -668,6 +671,9 @@ async function main() {
   if (typeof wb.on === "function") {
     wb.on("state", onState);
     wb.on("start", resumeMusic);
+    wb.on("volume", () => {
+      if (tuneOn !== musicOn()) buttons();
+    });
     wb.on("stop", () => stopSong());
     wb.on("players", () => {
       const keep = new Set();

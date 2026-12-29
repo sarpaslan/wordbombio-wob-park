@@ -71,11 +71,14 @@ const MUSIC = {
   stars: { volume: 0.2, start: 0.4, end: 109.491 },
 };
 const FADE = 900;
+const TURN = 200;
 
 let audio = null;
 let master = null;
+let tunes = null;
 let started = false;
 let song = "";
+let own = null;
 const buffers = new Map();
 const last = new Map();
 const hums = new Map();
@@ -83,6 +86,19 @@ const hums = new Map();
 function volume() {
   const v = window.wb && typeof window.wb.volume === "number" ? window.wb.volume : 1;
   return Math.max(0, Math.min(1, v));
+}
+
+const tuned = () => (own === null ? window.wb.musicVolume : window.wb.masterVolume * own);
+
+function output(level) {
+  const g = audio.createGain();
+  g.gain.value = level;
+  g.connect(audio.destination);
+  return g;
+}
+
+function turn(node, level) {
+  if (node) node.gain.setTargetAtTime(level, audio.currentTime, 0.05);
 }
 
 async function load(name) {
@@ -102,9 +118,8 @@ export function initSound() {
   const A = window.AudioContext || window.webkitAudioContext;
   if (!A) return;
   audio = new A();
-  master = audio.createGain();
-  master.gain.value = volume();
-  master.connect(audio.destination);
+  master = output(volume());
+  tunes = output(tuned());
   for (const list of Object.values(FILES)) for (const n of list) void load(n);
   const wake = () => {
     if (audio && audio.state === "suspended") audio.resume().catch(() => {});
@@ -114,18 +129,19 @@ export function initSound() {
   window.addEventListener("pointerdown", wake, true);
   if (window.wb && typeof window.wb.on === "function") {
     window.wb.on("volume", () => {
-      if (master) master.gain.setTargetAtTime(volume(), audio.currentTime, 0.05);
+      turn(master, volume());
+      turn(tunes, tuned());
     });
   }
 }
 
 const awake = () => audio && started && audio.state === "running";
-const line = { audio: null, master: null };
+const line = { audio: null, tunes: null };
 
 export function bus() {
   if (!awake()) return null;
   line.audio = audio;
-  line.master = master;
+  line.tunes = tunes;
   return line;
 }
 
@@ -238,11 +254,21 @@ export function playMusic(id) {
     }
     const m = MUSIC[id];
     if (!m) return;
-    wb.playLoop(fileOf(id), { volume: 0, start: m.start, end: m.end });
+    wb.playLoop(fileOf(id), { volume: 0, start: m.start, end: m.end, music: own ?? true });
     wb.playLoop(fileOf(id), { volume: m.volume, fade: FADE });
   } catch (e) {
     console.error(e);
   }
+}
+
+export const musicOn = () => (own ?? window.wb.musicVolume) > 0;
+
+export function setMusic(on) {
+  const { wb } = window;
+  own = on ? (wb.masterVolume && wb.musicVolume / wb.masterVolume) || 1 : 0;
+  turn(tunes, tuned());
+  const m = MUSIC[song];
+  if (m) wb.playLoop(fileOf(song), { volume: m.volume, fade: TURN, start: m.start, end: m.end, music: own });
 }
 
 export function resumeMusic() {

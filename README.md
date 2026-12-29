@@ -99,10 +99,10 @@ A chapter counts only when the same pack cleared all five levels: a late joiner 
 - `parent` for everything that moves together: a rider on a friend, a pusher in line on its crate, a pack on a raft. That is why nobody ever sees a gap between them.
 - `speed` on the dogs and crates, so a portal or a restart cuts instead of sliding through walls, `w.tickOf(entity)` so two running dogs meet where they really are, and `entity.tick` so a hazard is drawn at the moment the dog next to it is drawn.
 - Options: the hint signs (`def.options`, `game.options`, `wb.options`).
-- Buttons in Word Bomb's bar (`wb.setButtons`): restart level, and name tags on or off.
+- Buttons in Word Bomb's bar (`wb.setButtons`): restart level, name tags on or off, and music on or off.
 - Popups: `wb.confirm` to ask the pack to restart, and `wb.ask` toasts for everyone else to vote, with the asker's avatar.
 - `wb.avatar(sid)` and `wb.players` for the name tags with avatar pictures over every dog, and `wb.profile(sid)` when one is clicked.
-- The game's own music looped with `wb.playLoop(file, { volume, start, end })`: one orchestral arrangement of Word Bomb's theme for every chapter. Its own effects play at `wb.volume`. The two songs of the music levels play through Web Audio instead, locked to `world.tick`.
+- The game's own music looped with `wb.playLoop(file, { volume, start, end, music })`: one orchestral arrangement of Word Bomb's theme for every chapter. Its own effects play at `wb.volume`. The two songs of the music levels play through Web Audio instead, locked to `world.tick`. All music starts at the player's Music level in Word Bomb (`music: true`, `wb.musicVolume`), and from the first click on the Music button that button decides, against `wb.masterVolume`.
 - Leaderboards (`bot.boards`): the fastest clear of each chapter by pack size.
 - Results: `game.end({ ranking, outcome: "win", scores })` with points for cleared levels.
 - `wb.now()` for the level clock, and `@wordbombio/sdk/testing` with lag and jitter for the tests.
@@ -123,7 +123,7 @@ A chapter counts only when the same pack cleared all five levels: a late joiner 
 | `client/art.js`, `client/scene.js`, `client/font.js`, `client/sprites.js` | Load the atlases once and hand out sprites, level layers, the sky and pixel-font labels |
 | `client/fx.js` | Particles from one preallocated pool |
 | `client/tags.js` | Name tags with avatar pictures, rendered once per player |
-| `client/sound.js`, `client/sounds/` | The game's own recorded sound effects, played through Web Audio at the player's volume, and one track per chapter (sources in `client/sounds/CREDITS.md`) |
+| `client/sound.js`, `client/sounds/` | The game's own recorded sound effects, played through Web Audio at the player's volume, one track per chapter, and the music on and off switch (sources in `client/sounds/CREDITS.md`) |
 | `src/park.ts` | The match: chapters, loading levels, seating players, team deaths and restarts, the door, votes, results |
 | `src/times.ts` | The leaderboards and which one a chapter's time goes on |
 | `test/play.ts` | The scripted dogs the tests play with |

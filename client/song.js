@@ -83,11 +83,11 @@ export function dropSongs(a, b) {
   for (const id of kept.keys()) if (id !== a && id !== b) kept.delete(id);
 }
 
-function wire(audio, master) {
+function wire(audio, tunes) {
   if (gate) return;
   mix = audio.createGain();
   mix.gain.value = LEVEL;
-  mix.connect(master);
+  mix.connect(tunes);
   gate = audio.createGain();
   gate.gain.value = 1;
   gate.connect(mix);
@@ -186,8 +186,8 @@ export function followSong(id, want, now) {
     steady = 0;
     return;
   }
-  const { audio, master } = b;
-  wire(audio, master);
+  const { audio, tunes } = b;
+  wire(audio, tunes);
   if (play && play.id !== id) end(audio, SETTLE);
   steady = Math.abs(want - lastWant - (now - lastNow) / 1000) < 0.02 ? steady + 1 : 0;
   lastWant = want;
