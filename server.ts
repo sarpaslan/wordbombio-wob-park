@@ -4,6 +4,7 @@ import { Park, options, type ParkGame } from "./src/park.js";
 import { boards } from "./src/times.js";
 
 const bot = await WordBomb.connect();
+bot.stopWith();
 
 bot.mode({ client: new URL("./client", import.meta.url), watch: process.argv.includes("--watch"), world: def, options }, (game: ParkGame) => {
   console.log(`[wob-park] hosting room ${game.key}`);
