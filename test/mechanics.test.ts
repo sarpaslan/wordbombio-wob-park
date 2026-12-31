@@ -447,6 +447,22 @@ describe("someone who joins during a level", () => {
   });
 });
 
+describe("someone who joins behind a curtain or on a ceiling", () => {
+  it("is as big as the friends and stands on the same side", () => {
+    for (const [sz, up] of [[1, 0], [2, 0], [0, 1]]) {
+      const p = lab(1, flat("late").block(10, TOP - 12, 40, 2).L);
+      const y = up ? TOP - 10 : TOP;
+      p.t.game.world.set(p.bots[0].e, { x: 24, y, sz, up, vx: 0, vy: 0, gr: 1 });
+      p.idle(300);
+      const late = p.t.join({ name: "Late" });
+      p.idle(600);
+      const mine = p.t.game.world.all("dog").find((d) => d.owner === late.sid);
+      assert.ok(mine);
+      assert.deepEqual([mine.sz, mine.up, Math.abs(Number(mine.y) - y) < 0.05], [sz, up, true]);
+    }
+  });
+});
+
 describe("found by the level authors", () => {
   it("a tower goes through a portal in one piece", () => {
     const p = lab(3, flat("tower portal", 90).portals(20, TOP, 60, TOP).L);

@@ -1,10 +1,11 @@
-import { DOG_H, DOG_W, PHYS } from "../levels/kit.js";
+import { DOG_H, GIANT, PHYS, PUSH, SIZES } from "../levels/kit.js";
+import { clockOf, sideAt } from "./motion.js";
 
 const { EPS, TICK } = PHYS;
 const AGE = 40;
 export const SLIVER = 0.4;
 export const PATIENCE = 12;
-export const HALF = DOG_W / 2;
+const AROUND = 6;
 
 export const SOLID = 0;
 export const DOG = 1;
@@ -14,13 +15,27 @@ export const LIFT = 4;
 export const LETTER = 5;
 
 export const at = { x: 0, y: 0 };
+export const me = { half: SIZES[0].half, tall: SIZES[0].tall, up: false };
 export const boxes = [];
 export const bodies = [];
 export const count = { boxes: 0, bodies: 0 };
 export const open = [];
-const words = [];
+const prizes = [];
 const pool = [];
 const chain = [];
+
+export const shape = (d) => SIZES[d.sz] || SIZES[0];
+export const topOf = (y) => (me.up ? y : y - me.tall);
+export const midOf = (y) => (me.up ? y + me.tall / 2 : y - me.tall / 2);
+export const strength = (d) => (d.sz === GIANT ? PUSH.GIANT : 1);
+const loose = (d) => d.br > 0 || d.fl > 0 || d.a === 5;
+
+export function become(d) {
+  const s = shape(d);
+  me.half = s.half;
+  me.tall = s.tall;
+  me.up = d.up === 1;
+}
 
 export function abs(e, w) {
   let x = e.x;
@@ -62,7 +77,7 @@ export function plateCount(p, list, n) {
   let on = 0;
   for (let i = 0; i < n; i++) {
     const b = list[i];
-    if (b.x + b.w > p.x + 0.1 && b.x < p.x + p.w - 0.1 && Math.abs(b.y + b.h - p.y) < 0.3) on += 1;
+    if (b.x + b.w > p.x + 0.1 && b.x < p.x + p.w - 0.1 && Math.abs(b.y + b.h - p.y) < 0.3) on += b.n || 1;
   }
   return on;
 }
@@ -75,9 +90,9 @@ export function lettersDone(mask) {
 
 const groupOk = [];
 
-export function gatesOpen(L, list, n, done, out) {
+export function gatesOpen(L, list, n, won, out) {
   for (let g = 0; g < L.gates.length; g++) {
-    out[g] = 0;
+    out[g] = won[g] ? 1 : 0;
     for (let k = 0; k < 4; k++) groupOk[k] = -1;
     for (const p of L.plates) {
       if (p.gate !== g) continue;
@@ -86,18 +101,33 @@ export function gatesOpen(L, list, n, done, out) {
       groupOk[k] = groupOk[k] === -1 ? (ok ? 1 : 0) : groupOk[k] && ok ? 1 : 0;
     }
     for (let k = 0; k < 4; k++) if (groupOk[k] === 1) out[g] = 1;
-    for (let i = 0; i < L.words.length; i++) if (L.words[i].gate === g && done[i]) out[g] = 1;
   }
   return out;
 }
 
-export function wordsDone(L, w, out) {
-  for (let i = 0; i < L.words.length; i++) out[i] = 0;
-  if (!L.words.length) return out;
-  for (const s of w.all("spell")) {
-    const spec = L.words[s.i];
-    if (spec) out[s.i] = lettersDone(s.m) >= spec.text.length ? 1 : 0;
+const TASKS = [
+  ["words", "spell", (s, spec) => lettersDone(s.m) >= spec.text.length],
+  ["bones", "bone", (s) => s.on],
+  ["totems", "totem", (s) => s.ok],
+  ["skips", "skip", (s, spec) => s.n >= spec.need],
+];
+
+export function won(L, w, out) {
+  const gates = L.gates.length;
+  for (let g = 0; g < gates; g++) out[g] = 0;
+  if (!gates) return out;
+  for (let t = 0; t < TASKS.length; t++) {
+    const specs = L[TASKS[t][0]];
+    if (!specs.length) continue;
+    const done = TASKS[t][2];
+    for (const s of w.all(TASKS[t][1])) {
+      const spec = s && specs[s.i];
+      if (!spec || !(spec.gate >= 0)) continue;
+      if (!done(s, spec)) out[spec.gate] = 2;
+      else if (!out[spec.gate]) out[spec.gate] = 1;
+    }
   }
+  for (let g = 0; g < gates; g++) out[g] = out[g] === 1 ? 1 : 0;
   return out;
 }
 
@@ -122,73 +152,91 @@ export function box(type, x, y, w, h, e) {
   return b;
 }
 
-function body(x, y, w, h) {
+function body(x, y, w, h, n) {
   let b = bodies[count.bodies];
   if (!b) {
-    b = { x: 0, y: 0, w: 0, h: 0 };
+    b = { x: 0, y: 0, w: 0, h: 0, n: 1 };
     bodies[count.bodies] = b;
   }
   b.x = x;
   b.y = y;
   b.w = w;
   b.h = h;
+  b.n = n;
   count.bodies++;
 }
 
-function solids(L, me, isDog, parity, x, y) {
+const seen = { x0: 0, x1: 0, y0: 0, y1: 0 };
+
+function look(L, e, x, y, isDog, dogs) {
+  const far = AROUND + dogs * DOG_H;
+  const spec = isDog ? null : L.crates[e.i];
+  seen.x0 = (isDog ? x - me.half : e.x) - far;
+  seen.x1 = (isDog ? x + me.half : e.x + spec.w) + far;
+  seen.y0 = isDog ? y - me.tall - far : -Infinity;
+  seen.y1 = isDog ? y + me.tall + far : Infinity;
+}
+
+const away = (s) => s.x > seen.x1 || s.x + s.w < seen.x0 || s.y > seen.y1 || s.y + s.h < seen.y0;
+
+function solids(L, e, isDog, parity, beat, x, y) {
   for (const s of L.solids) {
-    if (s.team !== undefined && isDog && s.team !== (me.s & 1)) continue;
+    if (away(s) || (s.team !== undefined && isDog && s.team !== (e.s & 1)) || (s.beat !== undefined && s.beat !== beat)) continue;
     const gone = s.flip !== undefined && s.flip !== parity;
-    if (gone && !(isDog && me.fg > 0 && Math.abs(s.y - y) < EPS && x + HALF > s.x && x - HALF < s.x + s.w)) continue;
+    if (gone && !(isDog && e.fg > 0 && Math.abs(s.y - y) < EPS && x + me.half > s.x && x - me.half < s.x + s.w)) continue;
     const b = box(SOLID, s.x, s.y, s.w, s.h, null);
     b.s = s;
     b.gone = gone;
   }
 }
 
-function meet(me, d, w, x, y, bx, by) {
-  if ((!me.mv && !d.mv) || !me.gr || me.lt || d.lt || d.dd || (d.a > 1 && !d.fz) || (d.parent || 0) !== (me.parent || 0) || Math.abs(by - y) > 0.2) return bx;
-  if (!d.mv && (bx - x) * me.mv < 0 && Math.abs(bx - x) > DOG_W - SLIVER) return bx;
+function meet(e, d, w, x, y, bx, by) {
+  if ((!e.mv && !d.mv) || !e.gr || e.lt || d.lt || d.dd || (d.a > 1 && !d.fz) || (d.parent || 0) !== (e.parent || 0) || Math.abs(by - y) > 0.2) return bx;
+  const wide = me.half + shape(d).half;
+  if (!d.mv && (bx - x) * e.mv < 0 && Math.abs(bx - x) > wide - SLIVER) return bx;
   const age = Math.min(AGE, w.tick - w.tickOf(d)) / TICK;
   if (age <= 0) return bx;
   const now = bx + d.mv * age;
-  const then = bx - (x - me.mv * age);
+  const then = bx - (x - e.mv * age);
   const side = then > 0 ? 1 : -1;
-  if (Math.abs(then) < DOG_W - SLIVER) {
-    const least = d.a === 1 && me.bk <= PATIENCE && d.mv * side < 0 && side * (now - x) > -DOG_W ? Math.min(DOG_W, Math.max(SLIVER, side * (bx - x))) : -Infinity;
+  if (Math.abs(then) < wide - SLIVER) {
+    const least = d.a === 1 && e.bk <= PATIENCE && d.mv * side < 0 && side * (now - x) > -wide ? Math.min(wide, Math.max(SLIVER, side * (bx - x))) : -Infinity;
     return x + side * Math.max(least, side * (now - x));
   }
-  const seen = side * (bx - x) - DOG_W;
-  if (seen > -DOG_W && seen < -SLIVER) return bx;
-  const real = side * (now - x) - DOG_W;
-  return x + side * (DOG_W + Math.max(0, seen >= -SLIVER ? Math.min(seen, real) : real));
+  const gap = side * (bx - x) - wide;
+  if (gap > -wide && gap < -SLIVER) return bx;
+  const real = side * (now - x) - wide;
+  return x + side * (wide + Math.max(0, gap >= -SLIVER ? Math.min(gap, real) : real));
 }
 
-export function gather(me, w, L, x, y, isDog) {
+export function gather(e, w, L, x, y, isDog) {
   count.boxes = 0;
   count.bodies = 0;
   let parity = 0;
   const dogs = w.all("dog");
   for (const d of dogs) parity += d.jc;
-  solids(L, me, isDog, parity & 1, x, y);
+  look(L, e, x, y, isDog, dogs.length);
+  solids(L, e, isDog, parity & 1, L.beat ? sideAt(L, clockOf(w.data, w.tick)) : 0, x, y);
   for (const d of dogs) {
-    if (d.in) continue;
+    if (d.in || loose(d)) continue;
     abs(d, w);
-    body(at.x - HALF, at.y - DOG_H, DOG_W, DOG_H);
-    if (d.id === me.id || (isDog && d.rs !== me.rs)) continue;
-    const rider = carries(d, me.id, w);
+    const { half, tall } = shape(d);
+    const top = d.up ? at.y : at.y - tall;
+    body(at.x - half, top, half * 2, tall, strength(d));
+    if (d.id === e.id || (isDog && (d.rs !== e.rs || e.fl))) continue;
+    const rider = carries(d, e.id, w);
     const cube = isDog && d.fz > 0;
-    const bx = isDog && cube === me.fz > 0 ? meet(me, d, w, x, y, at.x, at.y) : at.x;
-    const b = box(cube && !rider ? CRATE : DOG, bx - HALF, at.y - DOG_H, DOG_W, DOG_H, d);
+    const bx = isDog && cube === e.fz > 0 ? meet(e, d, w, x, y, at.x, at.y) : at.x;
+    const b = box(cube && !rider ? CRATE : DOG, bx - half, top, half * 2, tall, d);
     b.rider = rider;
   }
   for (const c of w.all("crate")) {
     const spec = L.crates[c.i];
     if (!spec) continue;
-    body(c.x, c.y - spec.h, spec.w, spec.h);
-    if (c.id !== me.id) box(CRATE, c.x, c.y - spec.h, spec.w, spec.h, c);
+    body(c.x, c.y - spec.h, spec.w, spec.h, 1);
+    if (c.id !== e.id) box(CRATE, c.x, c.y - spec.h, spec.w, spec.h, c);
   }
-  gatesOpen(L, bodies, count.bodies, wordsDone(L, w, words), open);
+  gatesOpen(L, bodies, count.bodies, won(L, w, prizes), open);
   for (let g = 0; g < L.gates.length; g++) {
     if (open[g] && isDog) continue;
     const s = L.gates[g];
@@ -212,8 +260,9 @@ export function gather(me, w, L, x, y, isDog) {
   }
   for (const c of w.all("wall")) {
     const m = L.walls[c.i];
-    if (m && !c.br) box(SOLID, m.x, m.y, m.w, m.h, null);
+    if (m && !c.br) box(SOLID, m.x, m.y, m.w, m.h, c);
   }
+  for (const b of w.all("balloon")) if (L.balloon && !b.st) box(LIFT, b.x, b.y, L.balloon.w, 0.75, b);
   for (const s of w.all("spell")) {
     const m = L.words[s.i];
     if (!m) continue;
@@ -226,12 +275,19 @@ export function gather(me, w, L, x, y, isDog) {
   if (isDog) soften(x, y);
 }
 
+export function flipBoxes() {
+  for (let i = 0; i < count.boxes; i++) {
+    const b = boxes[i];
+    b.y = -(b.y + b.h);
+  }
+}
+
 export function soften(x, y) {
   for (let i = 0; i < count.boxes; i++) {
     const b = boxes[i];
     if (b.type === LIFT || b.rider) continue;
-    const ox = Math.min(x + HALF, b.x + b.w) - Math.max(x - HALF, b.x);
-    const oy = Math.min(y, b.y + b.h) - Math.max(y - DOG_H, b.y);
+    const ox = Math.min(x + me.half, b.x + b.w) - Math.max(x - me.half, b.x);
+    const oy = Math.min(y, b.y + b.h) - Math.max(y - me.tall, b.y);
     b.soft = ox > EPS && oy > EPS;
   }
 }

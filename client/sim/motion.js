@@ -1,8 +1,17 @@
-import { PHYS } from "../levels/kit.js";
+import { BUBBLE, PHYS, SKIP, STONE } from "../levels/kit.js";
 
 const { TICK } = PHYS;
+const TURN = 6.283185307179586;
 
 const wrap = (v, p) => ((v % p) + p) % p;
+
+export function wave(turns) {
+  const u = turns - Math.floor(turns);
+  const v = u < 0.5 ? u * 2 : u * 2 - 1;
+  const q = v * (1 - v);
+  const s = (16 * q) / (5 - 4 * q);
+  return u < 0.5 ? s : -s;
+}
 
 export function frozen(data, tick) {
   return !data || tick < (data.at || 0);
@@ -74,6 +83,47 @@ export function chaseAt(c, clock, out) {
   }
   return out;
 }
+
+export function vineAt(v, clock, reach, out) {
+  const a = (v.amp * wave(clock / TICK / v.period + v.at)) / TURN;
+  out.x = v.x + reach * wave(a);
+  out.y = v.y + reach * wave(a + 0.25);
+  return out;
+}
+
+export function aimAt(b, clock) {
+  if (!b.turn) return b.dir;
+  const n = Math.abs(b.turn);
+  const t = wrap(clock / TICK + b.at, b.period) / b.period;
+  let k = Math.floor(t * 8);
+  if (n < 8) {
+    k = Math.floor(t * 2 * n);
+    if (k > n) k = 2 * n - k;
+  }
+  return (b.dir + (b.turn < 0 ? 16 - k : k)) & 7;
+}
+
+export function eyesAt(s, clock) {
+  const t = wrap(clock / TICK + s.at, s.period) - s.period + s.on;
+  return t >= 0 ? 2 : t >= -STONE.WARN ? 1 : 0;
+}
+
+export const openFor = (s, clock) => (wrap(clock / TICK + s.at, s.period) - s.period + s.on) * TICK;
+
+export const sideAt = (L, clock) => Math.floor(Math.max(0, clock) / TICK / L.beat.period) & 1;
+export const beatLeft = (L, clock) => L.beat.period - wrap(Math.max(0, clock) / TICK, L.beat.period);
+
+export const lastBubble = (v, clock) => Math.floor(clock / TICK / v.period + v.at);
+
+export function bubbleAt(v, k, clock, out) {
+  const age = clock / TICK - (k - v.at) * v.period;
+  out.x = v.x + v.sway * wave(age / BUBBLE.SWAY);
+  out.y = v.y - BUBBLE.START - BUBBLE.RISE * age;
+  return age >= 0 && out.y > v.top;
+}
+
+export const PASSES = [0];
+for (let k = 1; k < 30; k++) PASSES.push(PASSES[k - 1] + Math.round(Math.max(SKIP.LAST, SKIP.FIRST - SKIP.FASTER * (k - 1)) * TICK));
 
 export const LOOK = { far: 11, high: 4.5 };
 

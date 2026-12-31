@@ -1,6 +1,6 @@
-import { BIG, BOMB, DOG_H, DOG_W, ECHO, GRUMPY, LIGHT, MOTH, PHYS, PUSH, SHY } from "../levels/kit.js";
-import { abs, at, boxes, carries, count, DOG, gather, HALF, LETTER, LIFT } from "./boxes.js";
-import { clockOf, frozen, sees } from "./motion.js";
+import { BALLOON, BARREL, BIG, BOMB, DOG_H, DOG_W, ECHO, GRUMPY, LIGHT, MOTH, PHYS, PUSH, SHY, SKIP } from "../levels/kit.js";
+import { abs, at, boxes, carries, count, DOG, gather, LETTER, LIFT, shape, strength } from "./boxes.js";
+import { clockOf, frozen, PASSES, sees } from "./motion.js";
 import { levelOf } from "./level.js";
 
 const { TICK, EPS } = PHYS;
@@ -10,22 +10,47 @@ const toward = (v, goal, step) => (v < goal ? Math.min(goal, v + step) : Math.ma
 
 export function load(id, w) {
   let n = 0;
-  for (const d of w.all("dog")) if (!d.in && !d.dd && (d.parent === id || carries(d, id, w))) n++;
+  for (const d of w.all("dog")) if (!d.in && !d.dd && (d.parent === id || carries(d, id, w))) n += strength(d);
   return n;
 }
 
+const held = new WeakMap();
+
+export function first(me, w, thing) {
+  if (!w.app) return true;
+  if (!held.has(w)) held.set(w, new Map());
+  const by = held.get(w);
+  const holder = by.get(thing.kind);
+  if (holder && holder.thing === thing.id && holder.dog !== me.id && w.get(holder.dog)) return false;
+  by.set(thing.kind, { thing: thing.id, dog: me.id });
+  return true;
+}
+
+export function tickSnack(me, w) {
+  if (!me.on) return;
+  const holder = held.has(w) ? held.get(w).get("snack") : null;
+  if (!me.by && holder && holder.thing === me.id) me.by = holder.dog;
+  if (!me.by || w.get(me.by)) return;
+  me.on = 0;
+  me.by = 0;
+}
+
 const crew = { right: 0, left: 0 };
+const queue = { right: 0, left: 0 };
 
 export function musters(me, w) {
   crew.right = 0;
   crew.left = 0;
+  queue.right = 0;
+  queue.left = 0;
   for (const d of w.all("dog")) {
     if (d.dd || d.in) continue;
+    if (d.lt && d.parent === me.id) queue[d.ps === 1 ? "right" : "left"] += shape(d).half * 2;
     let p = d;
     for (let i = 0; i < 8 && p && !p.lt; i++) p = p.parent ? w.get(p.parent) : null;
     if (!p || !p.lt || p.parent !== me.id) continue;
-    if (p.ps === 1) crew.right++;
-    else crew.left++;
+    if (p.ps === 1) crew.right += strength(d);
+    else crew.left += strength(d);
   }
   return crew;
 }
@@ -54,7 +79,7 @@ function gapAhead(me, spec, dir, from, skip) {
 
 function room(me, spec, dir, rear, want, w, L) {
   const face = dir > 0 ? me.x + spec.w : me.x;
-  let free = Math.min(want, gapAhead(me, spec, dir, face + dir * rear * DOG_W));
+  let free = Math.min(want, gapAhead(me, spec, dir, face + dir * rear));
   if (dir > 0) free = Math.min(free, Math.max(0, L.w - (me.x + spec.w)));
   for (let i = 0; i < count.boxes; i++) {
     const b = boxes[i];
@@ -143,7 +168,7 @@ export function tickCrate(me, w) {
   const dx = (me.vx + under.belt) * DT;
   if (dx !== 0) {
     const dir = dx > 0 ? 1 : -1;
-    const free = room(me, spec, dir, dir > 0 ? left : right, Math.abs(dx), w, L);
+    const free = room(me, spec, dir, dir > 0 ? queue.left : queue.right, Math.abs(dx), w, L);
     me.x = Math.max(0, me.x + dir * free);
     if (free < Math.abs(dx) - EPS / 8) me.vx = 0;
     footing(me, spec);
@@ -196,7 +221,8 @@ export function tickCrumb(me, w) {
     for (const d of w.all("dog")) {
       if (d.in || d.dd || !d.gr) continue;
       abs(d, w);
-      if (Math.abs(at.y - spec.y) > 0.05 || at.x + HALF <= spec.x || at.x - HALF >= spec.x + spec.w) continue;
+      const { half } = shape(d);
+      if (Math.abs(at.y - spec.y) > 0.05 || at.x + half <= spec.x || at.x - half >= spec.x + spec.w) continue;
       me.st = 1;
       me.t = w.tick + 33;
       return;
@@ -212,7 +238,8 @@ export function tickCrumb(me, w) {
   }
   for (const d of w.all("dog")) {
     abs(d, w);
-    if (at.x + HALF > spec.x && at.x - HALF < spec.x + spec.w && at.y > spec.y && at.y - DOG_H < spec.y + spec.h) return;
+    const { half, tall } = shape(d);
+    if (at.x + half > spec.x && at.x - half < spec.x + spec.w && at.y > spec.y && at.y - tall < spec.y + spec.h) return;
   }
   me.st = 0;
 }
@@ -504,5 +531,152 @@ function blow(me, w, L) {
     const dy = Math.max(m.y - me.y, me.y - (m.y + m.h), 0);
     if (dx * dx + dy * dy < 4) c.br = 1;
   }
+  w.cue("blast");
+}
+
+export function tickCannon(me, w) {
+  const L = levelOf(w.data);
+  const spec = L && L.barrels[me.i];
+  if (!spec || frozen(w.data, w.tick)) return;
+  if (me.go) {
+    if (!me.hot && w.tick >= me.go - 2) for (const d of w.all("dog")) if (d.br === me.i + 1) me.hot = 1;
+    if (w.tick > me.go + 8 * BARREL.NEXT + 30) me.go = 0;
+    return;
+  }
+  let n = 0;
+  let all = 0;
+  for (const d of w.all("dog")) {
+    if (d.in || d.dd || d.nw) continue;
+    all++;
+    if (d.br === me.i + 1) n++;
+  }
+  if (!n || n < Math.min(me.hot ? 1 : spec.need, all)) return;
+  me.go = w.tick + BARREL.SOON;
+  w.cue("plant");
+}
+
+function stacked(w, spec) {
+  let below = null;
+  for (let k = 0; k < spec.order.length; k++) {
+    let d = null;
+    for (const q of w.all("dog")) if (q.s === spec.order[k]) d = q;
+    if (!d || d.in || d.dd || d.a > 1) return false;
+    if (below) {
+      if (d.parent !== below.id) return false;
+    } else {
+      abs(d, w);
+      if (Math.abs(at.x - spec.x) > 2 || Math.abs(at.y - spec.y) > 0.4) return false;
+    }
+    below = d;
+  }
+  return true;
+}
+
+export function tickTotem(me, w) {
+  const L = levelOf(w.data);
+  const spec = L && L.totems[me.i];
+  if (!spec || me.ok || frozen(w.data, w.tick)) return;
+  me.t = stacked(w, spec) ? me.t + 1 : 0;
+  if (me.t < 24) return;
+  me.ok = 1;
+  w.cue("word");
+}
+
+export function tickSkip(me, w) {
+  const L = levelOf(w.data);
+  const spec = L && L.skips[me.i];
+  if (!spec || me.n >= spec.need || frozen(w.data, w.tick)) return;
+  let ready = true;
+  let inside = true;
+  let down = false;
+  let any = false;
+  for (const d of w.all("dog")) {
+    if (d.in || d.dd || d.nw) continue;
+    any = true;
+    abs(d, w);
+    if (at.x < spec.x0 || at.x > spec.x1 || at.y > spec.y + 0.5) inside = false;
+    if (!d.gr || d.zp) ready = false;
+    if (d.zp && d.zp > w.tick) down = true;
+  }
+  if (!me.t0) {
+    me.t = any && inside && ready ? me.t + 1 : 0;
+    if (me.t < SKIP.AGAIN / 2) return;
+    me.t = 0;
+    me.n = 0;
+    me.t0 = w.tick + SKIP.READY;
+    return;
+  }
+  if (w.tick < me.t0 + PASSES[me.n] + SKIP.LATE) return;
+  if (down || !inside) {
+    me.t0 = 0;
+    me.n = 0;
+    me.t = -SKIP.AGAIN / 2;
+    w.cue("drop");
+    return;
+  }
+  me.n++;
+  w.cue(me.n >= spec.need ? "word" : "letter");
+}
+
+const cloth = { x: 0, y: 0, w: 0, h: 0 };
+
+const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+function blocked(L, x, y, bw, gap) {
+  for (const s of L.solids) {
+    if (x < s.x + s.w && x + bw > s.x && y + gap < s.y + s.h && y + 0.75 - gap > s.y) return true;
+    if (x + bw / 2 - 3.6 < s.x + s.w && x + bw / 2 + 3.6 > s.x && y - 14 + gap < s.y + s.h && y - 5 > s.y) return true;
+  }
+  return false;
+}
+
+export function tickBalloon(me, w) {
+  const L = levelOf(w.data);
+  const spec = L && L.balloon;
+  if (!spec || frozen(w.data, w.tick)) return;
+  if (me.st) {
+    if (w.tick < me.t) return;
+    me.st = 0;
+    me.t = 0;
+    me.x = spec.x;
+    me.y = spec.y;
+    me.vx = 0;
+    me.vy = 0;
+    w.cue("back");
+    return;
+  }
+  const mid = me.x + spec.w / 2;
+  let n = 0;
+  let sum = 0;
+  let hot = 0;
+  for (const d of w.all("dog")) {
+    if (d.in || d.dd || (d.parent !== me.id && !carries(d, me.id, w))) continue;
+    abs(d, w);
+    const off = at.x - mid;
+    n++;
+    sum += off;
+    if (d.parent === me.id && Math.abs(off) < BALLOON.BURNER) hot = 1;
+  }
+  me.hot = hot;
+  const lean = n ? Math.max(-1, Math.min(1, sum / n / (spec.w / 2 - 0.75))) : 0;
+  me.vx = toward(me.vx, Math.abs(lean) < 0.12 ? 0 : lean * BALLOON.SIDE, BALLOON.PULL * DT);
+  const away = Math.abs(me.x - spec.x) + Math.abs(me.y - spec.y) > 0.5;
+  me.vy = toward(me.vy, hot ? -BALLOON.RISE : n || away ? BALLOON.SINK : 0, 3 * DT);
+  if (me.vx && blocked(L, me.x + me.vx * DT, me.y, spec.w, 0.02)) me.vx = 0;
+  me.x = Math.max(0, Math.min(L.w - spec.w, me.x + me.vx * DT));
+  if (me.vy < 0 && me.y < BALLOON.HIGH) me.vy = 0;
+  if (me.vy && blocked(L, me.x, me.y + me.vy * DT, spec.w, 0)) me.vy = 0;
+  me.y += me.vy * DT;
+  me.t = n || !away ? 0 : me.t + 1;
+  cloth.x = me.x + spec.w / 2 - 4;
+  cloth.y = me.y - 14;
+  cloth.w = 8;
+  cloth.h = 9;
+  let pops = me.t > BALLOON.BACK * 2 || me.y > L.h + 2;
+  for (const s of L.spikes) if (meets(cloth, s)) pops = true;
+  if (!pops) return;
+  me.st = 1;
+  me.hot = 0;
+  me.t = w.tick + BALLOON.BACK;
   w.cue("blast");
 }

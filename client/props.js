@@ -1,6 +1,6 @@
 import { TILE, canvas, frames, marksOf, sprite } from "./art.js";
 import { POUNCE, frostAt, gustAt, lettersDone, pathAt, stompAt, stompPhase, TICK } from "./world.js";
-import { BOMB, DOG_H, FROST } from "./levels.js";
+import { BOMB, FROST } from "./levels.js";
 import { P, clockFor, onLift, recOf } from "./picture.js";
 import { blit, facing, fill, g, near, part, seen, shake, slanted } from "./view.js";
 import * as fx from "./fx.js";
@@ -727,7 +727,7 @@ function fuse(x, y, left, hot) {
   }
 }
 
-const tickOf = (r) => (P.mine && r.parent === P.mine.id ? P.tick : r.e.tick);
+const leftOf = (r) => (r.f.st === 1 ? r.f.fu - BOMB.LATE - P.tick : r.f.fu - r.e.tick) / TICK;
 
 function bombs(now) {
   const f = Math.floor(now / 90) % 4;
@@ -736,11 +736,12 @@ function bombs(now) {
     if (!r) continue;
     const st = r.f.st;
     if (st === 3 || st === 4 || killed("bomb", r.x, r.y)) continue;
-    const left = (r.f.fu - tickOf(r)) / TICK;
+    const left = leftOf(r);
     const hot = st === 2 || (st === 1 && left < 2);
+    const late = st === 1 && left <= 0;
     const pulse = left < 1 ? 45 : 110;
     const img = st === 0 ? A.bombs.off : hot ? A.bombs.hot[Math.floor(now / pulse) % 4] : A.bombs.lit[f];
-    const x = r.x * TILE;
+    const x = r.x * TILE + (late ? (Math.floor(now / 40) % 2) * 2 - 1 : 0);
     const y = r.y * TILE - (st === 0 ? 6 : 0);
     if (hot) {
       const q = A.bombs.ring;
@@ -751,7 +752,7 @@ function bombs(now) {
     blit(img, x - 8, y - 22 + (st === 0 ? 0 : Math.floor(now / 140) % 2));
     const holder = st && r.parent !== null ? recOf(r.parent) : null;
     if (holder) holder.lift = 35;
-    if (st === 1) for (const d of P.dogs) if (d && d.id !== r.parent) d.lift = 14;
+    if (st === 1 && !late) for (const d of P.dogs) if (d && d.id !== r.parent) d.lift = 14;
   }
 }
 
@@ -760,7 +761,7 @@ export function drawFuses(now) {
     const r = P.bombs[i];
     if (!r || r.f.st < 1 || r.f.st > 2 || killed("bomb", r.x, r.y)) continue;
     const st = r.f.st;
-    const left = (r.f.fu - tickOf(r)) / TICK;
+    const left = leftOf(r);
     const hot = st === 2 || left < 2;
     const x = r.x * TILE;
     const y = r.y * TILE;
@@ -771,12 +772,12 @@ export function drawFuses(now) {
       sfx("tock", near(r.x, r.y) * (hot ? 1 : 0.6), hot ? 1.15 : 1);
     }
     if (!P.death) hum("fuse", near(r.x, r.y));
-    if (st !== 1) continue;
+    if (st !== 1 || left <= 0) continue;
     for (const d of P.dogs) {
       if (!d || d.f.in || d.f.dd || d.id === r.parent) continue;
       const used = (r.f.hm >> (d.f.c & 7)) & 1;
       const bob = used ? 0 : Math.round(Math.abs(Math.sin(now / 160 + d.id)) * 2);
-      blit(sprite(used ? "mark:off" : `mark:${d.f.c % 8}`), d.x * TILE - 4, (d.y - DOG_H) * TILE - 11 - bob);
+      blit(sprite(used ? "mark:off" : `mark:${d.f.c % 8}`), d.x * TILE - 4, (d.y - (d.up ? 0 : d.tall)) * TILE - 11 - bob);
     }
   }
 }

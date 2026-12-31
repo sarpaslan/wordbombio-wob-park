@@ -2,10 +2,10 @@ import type { BoardDef, BoardPlayer, Boards } from "@wordbombio/sdk";
 import { CHAPTERS } from "../client/levels.js";
 
 const PACKS = [
-  { id: "alone", name: "Fastest alone", most: 1 },
-  { id: "pair", name: "Fastest with 2 dogs", most: 2 },
-  { id: "team", name: "Fastest with 3 or 4 dogs", most: 4 },
-  { id: "crowd", name: "Fastest with 5 to 8 dogs", most: 8 },
+  { id: "park-1", name: "Fastest alone", most: 1 },
+  { id: "park-2", name: "Fastest with 2 dogs", most: 2 },
+  { id: "park-4", name: "Fastest with 3 or 4 dogs", most: 4 },
+  { id: "park-8", name: "Fastest with 5 to 8 dogs", most: 8 },
 ];
 
 export const boards: BoardDef[] = PACKS.map(({ id, name }) => ({

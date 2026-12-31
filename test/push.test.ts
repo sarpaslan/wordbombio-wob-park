@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { DOG_H, DOG_W, level, type Level } from "../client/levels.js";
-import { flat, lab, noErrors, Pack, type Game } from "./play.js";
+import { flat, lab, noErrors, Pack, type Game, where } from "./play.js";
 
 afterEach(noErrors);
 
@@ -61,7 +61,7 @@ describe("pushing a crate", () => {
         assert.ok(seen.frames > 60 * n, `watched ${seen.frames} frames`);
         assert.ok(seen.gap < 0.08 && seen.over < 0.08, `gap ${seen.gap.toFixed(3)}, overlap ${seen.over.toFixed(3)}`);
         assert.ok(seen.jump < 0.45, `a dog moved ${seen.jump.toFixed(2)} in one frame`);
-        const tail = p.bots.filter((b) => b.e.lt).map((b) => b.x).sort((a, z) => z - a);
+        const tail = p.bots.filter((b) => b.e.lt).map((b) => where(t, b.e).x).sort((a, z) => z - a);
         for (let i = 1; i < tail.length; i++) assert.ok(Math.abs(tail[i - 1] - tail[i] - DOG_W) < 0.02, `dog ${i + 1} stands ${(tail[i - 1] - tail[i]).toFixed(2)} behind the next`);
         assert.deepEqual(fixes(t, p), before, "nobody was corrected");
         for (const b of p.bots) b.move(0);

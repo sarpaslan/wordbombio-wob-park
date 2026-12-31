@@ -1,26 +1,49 @@
-import { INK, TILE, sprite } from "./art.js";
-import { CHAPTERS } from "./levels.js";
+import { INK, TILE, canvas, sprite } from "./art.js";
+import { CHAPTERS, golden } from "./levels.js";
 import { COLORS } from "./sprites.js";
 import { label } from "./font.js";
-import { P } from "./picture.js";
+import { P, waist } from "./picture.js";
 import { V, blit, g } from "./view.js";
 import { nameSpot, tagFor } from "./tags.js";
 
 const SHADE = "rgba(0,0,0,0.25)";
 const PAPER = "#fff4d8";
-const TINT = ["#7fd157", "#3fb5d9", "#c3a2ff", "#8fd0f0", "#ff9a3d", "#ff9ed2", "#ffd34d", "#7be4e0"];
+const TINT = ["#7fd157", "#3fb5d9", "#c3a2ff", "#8fd0f0", "#ff9a3d", "#ff9ed2", "#ffd34d", "#7be4e0", "#7fd157", "#3fb5d9", "#a4d84a", "#ffc53d", "#ff8a5c", "#4fd0c0", "#e0b45a", "#ff6f91", "#d8a050", "#ffe07a"];
 const hud = { level: null, stage: null, name: null, chapter: null, timer: null, secs: -1, votes: null, voteKey: -1, total: null, totalKey: -1 };
 let L = null;
 let count = -1;
 let countAt = 0;
 const numbers = [];
+const gold = { list: [], on: 0, at: 0, img: null, off: null };
+
+function shade(img) {
+  const c = canvas(img.width, img.height);
+  const q = c.getContext("2d");
+  q.drawImage(img, 0, 0);
+  const px = q.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < px.data.length; i += 4) {
+    if (px.data[i] < 90) continue;
+    px.data[i] = 96;
+    px.data[i + 1] = 88;
+    px.data[i + 2] = 116;
+  }
+  q.putImageData(px, 0, 0);
+  return c;
+}
 
 export function setHud(level) {
   L = level;
+  gold.list = golden(L);
+  gold.on = -1;
+  if (gold.img !== sprite("bonegold:0")) {
+    gold.img = sprite("bonegold:0");
+    gold.off = shade(gold.img);
+  }
   hud.stage = label(L.stage, "#ffd34d", INK, SHADE);
   hud.name = label(L.name, "#ffffff", INK, SHADE);
   hud.chapter = label(CHAPTERS[L.chapter].name, "#ffe7b0", INK, SHADE);
   count = -1;
+  hud.totalKey = -1;
   if (!numbers.length) for (let i = 0; i < 10; i++) numbers.push(label(String(i), "#ffffff", INK));
 }
 
@@ -71,6 +94,22 @@ function counter(m, k, n) {
   }
 }
 
+function treasure(m, y, k) {
+  let on = 0;
+  for (const i of gold.list) if (P.bones[i] && P.bones[i].f.on) on++;
+  const now = performance.now();
+  if (on !== gold.on) {
+    if (on > gold.on && gold.on >= 0) gold.at = now + 420;
+    gold.on = on;
+  }
+  const since = now - gold.at;
+  const shown = since < 0 ? on - 1 : on;
+  for (let i = 0; i < gold.list.length; i++) {
+    const hop = i === on - 1 && since >= 0 && since < 200 ? (since < 70 ? 2 : 1) : 0;
+    put(i < shown ? gold.img : gold.off, m - k + i * (gold.img.width + 1) * k, y - hop * k, k);
+  }
+}
+
 const scaleOf = () => Math.max(2, Math.round(V.S0 * 0.42));
 
 function put(img, x, y, k) {
@@ -95,6 +134,7 @@ export function drawHud(notes) {
   else {
     put(hud.stage, m, m, k);
     put(hud.name, m + (hud.stage.width + 3) * k, m, k);
+    treasure(m, m + 11 * k, k);
   }
   if (!state) return;
   const since = typeof state.at === "number" ? wb.now() - state.at : 1e9;
@@ -106,7 +146,7 @@ export function drawHud(notes) {
     }
     put(hud.timer, V.cw - m - hud.timer.width * k, m, k);
   }
-  votes(state, m, k);
+  votes(state, m, m + (!song && gold.list.length ? 21 : 12) * k, k);
   if (state.phase === 0 && since < 2800) titleCard(since, k);
   if (state.phase === 2) finishCard(state, k);
 }
@@ -117,7 +157,7 @@ export function drawStale() {
   for (const [i, img] of lines.entries()) put(img, (V.cw - img.width * k) / 2, V.ch / 2 + (i - 1) * 12 * k, k);
 }
 
-function votes(state, m, k) {
+function votes(state, x, y, k) {
   if (state.phase !== 0) return;
   const redo = Array.isArray(state.redo) ? state.redo.length : 0;
   if (!redo) return;
@@ -128,7 +168,7 @@ function votes(state, m, k) {
     const need = Math.max(1, Math.ceil((n + (n > 1 ? 1 : 0)) / 2));
     hud.votes = label(`RESTART ${redo}/${need}`, "#ffb0a8", INK);
   }
-  put(hud.votes, m, m + 12 * k, k);
+  put(hud.votes, x, y, k);
 }
 
 function titleCard(t, k) {
@@ -173,10 +213,11 @@ function sum(state) {
   hud.totalKey = deaths;
   const blame = state.blame && typeof state.blame === "object" ? state.blame : {};
   let worst = "";
-  for (const sid of Object.keys(blame)) if (!worst || blame[sid] > blame[worst]) worst = sid;
+  for (const sid of Object.keys(blame)) if (window.wb.player(sid) && (!worst || blame[sid] > blame[worst])) worst = sid;
   hud.total = {
     title: label("WOB PARK", "#ffd34d", INK, SHADE),
     oops: deaths ? label(`OOPS X${deaths}`, "#ffb0a8", INK) : null,
+    gold: state.golds ? label(`${state.gold}/${state.golds}`, "#ffd34d", INK) : null,
     worst,
     worstN: worst ? label(`X${blame[worst]}`, "#ffb0a8", INK) : null,
     doors: CHAPTERS.map((c) => sprite(`door:${c.theme}:1`)),
@@ -195,19 +236,28 @@ function finishCard(state, k) {
   const tw = tag && tag.w ? tag.w + 3 * k + T.worstN.width * k : 0;
   const row = T.oops ? T.oops.width * k + (tw ? 6 * k + tw : 0) : 0;
   const stacked = row + 12 * k > V.cw;
-  const inner = Math.max(T.title.width * (k + 1), T.doors.length * 32 * k * 0.5, stacked ? Math.max(T.oops.width * k, tw) : row, 60 * k);
+  let small = Math.max(1, Math.floor(k / 2));
+  while (small > 1 && T.doors.length * 17 * small + 20 * k > V.cw) small--;
+  const rows = T.doors.length > 8 ? 2 : 1;
+  const across = Math.ceil(T.doors.length / rows);
+  const gap = 34 * small;
+  const inner = Math.max(T.title.width * (k + 1), across * gap, stacked ? Math.max(T.oops.width * k, tw) : row, 60 * k);
   const w = Math.round(Math.min(V.cw - 6 * k, inner + 14 * k));
-  const small = Math.max(1, Math.floor(k / 2));
-  const doorH = 34 * small + 4 * k;
-  const h = 18 * k + doorH + (T.oops ? (stacked ? 26 : 15) * k : 0);
+  const doorH = rows * 36 * small + 3 * k;
+  const goldH = T.gold ? 11 * k : 0;
+  const h = 18 * k + doorH + goldH + (T.oops ? (stacked ? 26 : 15) * k : 0);
   const x = Math.round((V.cw - w) / 2);
   const y = Math.round(Math.max(18 * k, V.ch * 0.24 - h / 2));
   card(x, y, w, h, k);
   put(T.title, x + (w - T.title.width * (k + 1)) / 2, y + 4 * k, k + 1);
-  const gap = 33 * small;
-  T.doors.forEach((d, i) => put(d, x + w / 2 + (i - T.doors.length / 2) * gap + small, y + 17 * k, small));
+  T.doors.forEach((d, i) => put(d, x + w / 2 + ((rows > 1 ? i >> 1 : i) - across / 2) * gap + 2 * small, y + 17 * k + (rows > 1 ? i % 2 : 0) * 36 * small, small));
+  if (T.gold) {
+    const gx = x + (w - (gold.img.width + 3 + T.gold.width) * k) / 2;
+    put(gold.img, gx, y + 18 * k + doorH, k);
+    put(T.gold, gx + (gold.img.width + 3) * k, y + 17 * k + doorH, k);
+  }
   if (!T.oops) return;
-  const ry = y + 17 * k + doorH;
+  const ry = y + 17 * k + doorH + goldH;
   let rx = x + (w - (stacked ? T.oops.width * k : row)) / 2;
   put(T.oops, rx, ry + 2 * k, k);
   if (!tw) return;
@@ -224,7 +274,7 @@ export function drawOffscreen() {
   for (const r of P.dogs) {
     if (!r || r.f.in || r.mine || r.gone) continue;
     const sx = Math.round(r.x * TILE * S) - V.px;
-    const sy = Math.round((r.y - 0.75) * TILE * S) - V.py;
+    const sy = Math.round(waist(r) * TILE * S) - V.py;
     const m = 3 * S;
     if (sx > -m && sx < V.cw + m && sy > -m && sy < low + m) continue;
     const ax = Math.max(4 * S, Math.min(V.cw - 4 * S, sx));

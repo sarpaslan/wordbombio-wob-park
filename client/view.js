@@ -176,6 +176,22 @@ export function flipped(img, ax, ay) {
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+export function spun(img, sx, sy, sw, sh, ax, ay, quarter, mirror) {
+  const S = V.S;
+  const x = Math.round(ax * S) - V.px;
+  const y = Math.round(ay * S) - V.py;
+  const w = sw * S;
+  const h = sh * S;
+  const r = Math.max(w, h);
+  if (x > V.cw + r || y > V.ch + r || x + r < 0 || y + r < 0) return;
+  const c = quarter === 0 ? 1 : quarter === 2 ? -1 : 0;
+  const s = quarter === 1 ? 1 : quarter === 3 ? -1 : 0;
+  const m = mirror ? -1 : 1;
+  g.setTransform(c, s, -s * m, c * m, x + w / 2, y + h / 2);
+  g.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 export function facing(img, ax, ay, left) {
   if (left) flipped(img, ax, ay);
   else blit(img, ax, ay);

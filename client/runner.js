@@ -1,37 +1,39 @@
-import { TILE, frames, has, partsOf, sprite } from "./art.js";
-import { ANIM, RUN, TICK, beatAt, beatX, clockAt, clockOf, itemsOf, pipeAt, runX, shoveAt, slamAt } from "./world.js";
+import { TILE, frames, has, sprite } from "./art.js";
+import { ANIM, RUN, TICK, beatAt, beatX, clockAt, clockOf, itemsOf, pipeAt, rideOn, rideY, runX, shoveAt, slamAt } from "./world.js";
 import { DOG_H, DOG_W } from "./levels.js";
 import { SONGS } from "./levels/songs.js";
 import { CELL_H, CELL_W, FRAMES } from "./sprites.js";
 import { P } from "./picture.js";
-import { V, blit, eye, fill, g, near, part, ride, seen, shake } from "./view.js";
+import { V, blit, eye, fill, g, near, part, ride, seen, shake, spun } from "./view.js";
 import { rush } from "./scene.js";
+import { showOf } from "./shows.js";
 import { tally } from "./hud.js";
 import { ahead, followSong, hitAt, openLead, stopSong } from "./song.js";
 import * as fx from "./fx.js";
-import { hum, sfx } from "./sound.js";
+import { sfx } from "./sound.js";
 
 const F = Object.fromEntries(FRAMES.map((name, i) => [name, i]));
 const SCALE = [71, 74, 76, 79, 82];
 const APART = 2;
 const CLOSE = 0.75;
-const PAST = 128;
+const PAST = 160;
+const GRAIN = 0.04;
 const FRESH = 0;
 const GOT = 1;
 const MISSED = 2;
 const OLD = 3;
 const POP = 0.42;
-const TRAIN = 92;
-const TRACK = 330;
 const GLIDE_W = 28;
 const FLY = 0.22;
 const BONK = 1.4;
+const ROOF = 4;
 const SIDE = 0.3;
 const CALM = 24;
-const FACE = 100;
-const AWAY = -24;
+const AHEAD = 12;
+const NEVER = 99;
+const SOUNDS = { drum: "drum", slam: "stomp", shove: "shove", fall: "thud", crates: "burst", planks: "burst", rock: "crumble" };
 
-export const R = { on: false, tight: false, beat: 0, x: 0, y: 0, count: 0, front: null, tick: 0, late: 0, sec: 0 };
+export const R = { on: false, tight: false, beat: 0, was: 0, x: 0, y: 0, count: 0, front: null, tick: 0, clock: 0, late: 0, sec: 0, mood: 0, room: 0, peek: 0 };
 
 const A = {};
 const packs = [];
@@ -39,10 +41,10 @@ const line = [];
 const at = { x: 0, y: 0 };
 let L = null;
 let song = null;
+let show = {};
 let last = 0;
 let run = -1;
 let threat = 0;
-let mood = 0;
 let gateAt = 0;
 let lastTap = -1;
 let state = new Int8Array(0);
@@ -57,12 +59,10 @@ let beaten = [];
 let shoved = [];
 let fell = [];
 let cracked = [];
-let slide = 0;
 let bumpers = [];
 let peeks = [];
-let broke = false;
 
-for (let i = 0; i < 8; i++) packs.push({ beats: new Float64Array(PAST), ys: new Float32Array(PAST), marks: new Uint8Array(PAST), n: 0, id: -1, run: -1, d: 0, x: 0, y: 0, vy: 0, mark: 0, b: 0, home: -1, shown: false, r: null, landed: -9, burst: -9, was: false });
+for (let i = 0; i < 8; i++) packs.push({ beats: new Float64Array(PAST), ys: new Float32Array(PAST), marks: new Uint8Array(PAST), n: 0, id: -1, run: -1, d: 0, x: 0, y: 0, vy: 0, mark: 0, b: 0, home: -1, shown: false, r: null, landed: -9, burst: -9, was: false, m: null });
 
 const pitch = (midi) => {
   let c = 0;
@@ -70,18 +70,40 @@ const pitch = (midi) => {
   return c;
 };
 
-const beatOf = (x) => (x - RUN.X0) / RUN.V;
+export const beatOf = (x) => (x - RUN.X0) / RUN.V;
+export const passed = (b) => R.was < b && R.beat >= b;
 const secondsAt = (b) => clockAt(L, b) / TICK;
+const soundOf = (name) => (show.sounds && name in show.sounds ? show.sounds[name] : SOUNDS[name] || "");
+const toneOf = (s) => (show.tone ? show.tone(s) : 1);
+
+function mirrorAt(b) {
+  for (let i = 0; i < L.mirrors.length; i++) if (b >= L.mirrors[i].b0 && b < L.mirrors[i].b1) return L.mirrors[i];
+  return null;
+}
+
+function put(img, x, y, m) {
+  if (m) spun(img, 0, 0, img.width, img.height, x, 2 * m.y * TILE - y - img.height, 0, true);
+  else blit(img, x, y);
+}
+
+const turned = (y, m) => (m ? 2 * m.y - y : y);
 
 function trail() {
   const n = L.line.length;
   const slow = new Float32Array(n);
-  let was = L.line[0];
+  A.line = Float32Array.from(L.line, (y, q) => turned(y, mirrorAt(q / 8)));
   for (let q = 0; q < n; q++) {
     let low = -Infinity;
     for (let j = Math.max(0, q - 6); j <= Math.min(n - 1, q + 6); j++) low = Math.max(low, L.line[j]);
-    was = low;
-    slow[q] = was + DOG_H / 2;
+    const m = mirrorAt(q / 8);
+    slow[q] = m ? 2 * m.y - low - DOG_H / 2 + ROOF : low + DOG_H / 2;
+  }
+  for (const s of L.rides) {
+    if (!s.tip) continue;
+    const a = Math.max(0, Math.round((s.b - 1) * 8));
+    const b = Math.min(n - 1, Math.round((s.b + s.len) * 8));
+    const [y0, y1] = [slow[a], slow[b]];
+    for (let q = a; q <= b; q++) slow[q] = y0 + (y1 - y0) * Math.min(1, ((q - a) / (b - a)) * 1.4);
   }
   let from = slow;
   for (let k = 0; k < 3; k++) {
@@ -100,13 +122,13 @@ function trail() {
   ground = from;
 }
 
-function lineY(b) {
-  const q = Math.max(0, Math.min(L.line.length - 1.001, b * 8));
+export function lineY(b) {
+  const q = Math.max(0, Math.min(A.line.length - 1.001, b * 8));
   const i = Math.floor(q);
-  return L.line[i] + (L.line[i + 1] - L.line[i]) * (q - i);
+  return A.line[i] + (A.line[i + 1] - A.line[i]) * (q - i);
 }
 
-function pathY(b) {
+export function pathY(b) {
   const q = Math.max(0, Math.min(ground.length - 1.001, b * 8));
   const i = Math.floor(q);
   return ground[i] + (ground[i + 1] - ground[i]) * (q - i);
@@ -137,6 +159,13 @@ function bumps() {
   return all.filter((b) => (b - was > 10 ? ((was = b), true) : false));
 }
 
+export function dressRun() {
+  if (!R.on) return;
+  show = showOf(L.song);
+  if (show.set) show.set(L);
+  dressPieces();
+}
+
 export function setRun(level) {
   L = level;
   R.on = !!L.song;
@@ -156,7 +185,14 @@ export function setRun(level) {
   shoved = L.shoves.map((s) => s.b0);
   cracked = L.bursts.map(() => false);
   fell = L.shoves.map(() => false);
-  const parts = partsOf(L.index);
+  trail();
+  dressRun();
+  run = -1;
+  last = 0;
+  rush.x = 0;
+}
+
+function dressPieces() {
   A.items = items.map((s) => {
     if (s.ch) return { tile: frames(`letter:${s.ch}`, 4), c: pitch(s.midi) };
     const c = pitch(s.midi);
@@ -168,17 +204,10 @@ export function setRun(level) {
   A.drums = L.drums.map((s) => frames(`drum:${s.w}`, 2));
   A.bursts = L.bursts.map((s) => sprite(`burst:${s.kind}:${s.w}:${s.h}`));
   A.bits = L.bursts.map((s) => frames(`burstbit:${s.kind}`, 4));
-  A.slams = L.slams.map((s) => ({ img: sprite(`stomp:${s.w}:${s.h}`), socket: sprite(`socket:${s.w + 1}`), top: roof(s) }));
+  A.slams = L.slams.map((s) => ({ img: sprite(`stomp:${s.w}:${s.h}`), socket: sprite(`socket:${s.w + 1}`), top: roof(s), hit: -NEVER, own: false }));
   A.shaft = sprite("shaft");
   A.shoves = L.shoves.map((s) => sprite(`crate:${s.w}:${s.h}:${L.theme}`));
   A.pipes = L.pipes.map((s) => sprite(`pipe:${s.w}`));
-  A.wheels = frames("trainwheel", 4);
-  A.drive = frames("drivewheel", 8);
-  A.rod = sprite("rod");
-  A.smoke = frames("smoke", 4);
-  A.track = has(`track:${L.theme}`) && L.rail ? sprite(`track:${L.theme}`) : null;
-  A.spin = parts.wheels || [];
-  A.steam = parts.smoke || [];
   A.dogs = [];
   A.wings = [];
   for (let i = 0; i < 8; i++) {
@@ -187,14 +216,6 @@ export function setRun(level) {
   }
   A.shadow = sprite("shadow");
   A.bubble = frames("bubble", 4);
-  A.creep = frames("big:creep", 4);
-  A.shy = frames("big:shy", 2);
-  A.drill = frames("drill", 4);
-  A.rocks = frames("burstbit:rock", 4);
-  trail();
-  run = -1;
-  last = 0;
-  rush.x = 0;
 }
 
 function rewind(beat) {
@@ -207,10 +228,9 @@ function rewind(beat) {
   for (let i = 0; i < beaten.length; i++) beaten[i] = L.drums[i].b < beat;
   for (let i = 0; i < shoved.length; i++) shoved[i] = Math.max(L.shoves[i].b0, Math.ceil(beat));
   for (let i = 0; i < cracked.length; i++) cracked[i] = struck[i];
-  broke = !!L.hunter && L.hunter.from < beat - 1;
-  slide = 0;
+  R.was = beat;
   threat = 0.2;
-  mood = 0.2;
+  R.mood = 0.2;
   lastTap = Math.floor(beat);
   gateAt = 0;
   openLead(true, 0);
@@ -244,6 +264,7 @@ function note(p, r, beat) {
   const i = (p.n - 1) % PAST;
   if (p.n && beat <= p.beats[i]) return;
   if (p.n && beat > p.beats[i] + 4) p.n = 0;
+  if (p.n > 1 && beat - p.beats[(p.n - 2) % PAST] < GRAIN) p.n--;
   const k = p.n % PAST;
   p.beats[k] = beat;
   p.ys[k] = r.y;
@@ -297,11 +318,12 @@ function follow(dt) {
     if (r === R.front) continue;
     k++;
     const age = p.n ? R.beat - p.beats[(p.n - 1) % PAST] : 99;
-    const goal = Math.max((first + (k - 1) * step) / RUN.V, k > 1 ? least + step / RUN.V : 0, age + 0.04);
+    const lane = Math.max((first + (k - 1) * step) / RUN.V, k > 1 ? least + step / RUN.V : 0);
+    const goal = Math.max(lane, age + 0.04);
     if (p.d < 0) p.d = goal;
     else p.d += Math.max(-0.22 * db, Math.min(0.22 * db, goal - p.d));
     if (p.d < age) p.d = age;
-    least = p.d;
+    least = Math.min(p.d, lane + 1);
     const beat = R.beat - p.d;
     p.shown = age < 12 && recall(p, beat);
     p.x = runX(L, clockAt(L, beat));
@@ -330,8 +352,10 @@ function follow(dt) {
   for (const p of line) {
     const r = p.r;
     if (p.mark & 16 && p.home < 0) arrive(p);
+    p.m = p.mark & 16 ? null : mirrorAt(p.b);
     r.x = p.x;
-    r.y = p.y;
+    r.y = turned(p.y, p.m);
+    r.up = !!p.m;
     r.lift = 0;
   }
 }
@@ -362,6 +386,7 @@ function lead(dt) {
     R.tick += (goal - R.tick) * 0.05;
   }
   R.clock = clockOf(P.data, R.tick);
+  R.was = R.beat;
   R.beat = beatAt(L, R.clock);
   R.sec = (R.tick - P.data.at) / TICK;
   R.x = runX(L, R.clock);
@@ -374,20 +399,23 @@ export function stepRun(dt, now) {
     rewind(P.end ? 0 : R.beat);
   }
   last = R.beat;
+  R.peek = peek();
   if (!window.wb.started || (P.end && R.tick < P.data.at)) stopSong();
   else followSong(L.song, R.sec, now);
   follow(dt);
   settle();
   gate();
-  danger(dt);
+  R.mood += (threat - R.mood) * (1 - Math.exp(-dt / 700));
   score();
   let y = pathY(R.beat);
   const f = R.front;
-  if (f && !f.f.in) y = Math.min(y, f.y + 6.5);
-  if (L.hunter && L.hunter.kind === "drill" && !V.portrait) y -= 3.7 * peek();
+  R.y = f ? f.y : y;
+  if (f && !f.f.in) y = f.up ? Math.max(y, f.y - 6.5 + ROOF) : Math.min(y, f.y + 6.5);
+  if (show.up && !V.portrait) y -= show.up * R.peek;
   eye.mine = !!P.mine;
   ride(L, R.x, y, sideAt(), dt, now);
-  rush.x = L.rail ? (Math.max(0, R.clock) / TICK) * TRAIN : 0;
+  R.room = R.x * TILE - V.camX;
+  rush.x = show.rush ? (Math.max(0, R.clock) / TICK) * show.rush : 0;
   const q = R.beat - Math.floor(R.beat);
   rush.beat = q < 0.22 && R.beat > 0 ? 1 : 0;
 }
@@ -408,7 +436,7 @@ function sideAt() {
     return SIDE + (goal - SIDE) * done * done * (3 - 2 * done);
   }
   if (!h) return SIDE;
-  return SIDE + (!V.portrait ? 0.14 : h.kind === "drill" ? 0.2 : 0.08) * peek();
+  return SIDE + (show.side ? show.side[V.portrait ? 1 : 0] : V.portrait ? 0.08 : 0.14) * R.peek;
 }
 
 function calm() {
@@ -445,8 +473,9 @@ function collect(i) {
   when[i] = R.beat;
   threat = Math.max(0, threat - 0.06);
   openLead(true, 0);
-  if (s.ch) fx.emit((s.x + 1) * TILE, s.y * TILE, 9, fx.SPARK);
-  else fx.emit(s.x * TILE, s.y * TILE, 5, fx.TUNE[A.items[i].c]);
+  const y = turned(s.y, mirrorAt(s.b)) * TILE;
+  if (s.ch) fx.emit((s.x + 1) * TILE, y, 9, fx.SPARK);
+  else fx.emit(s.x * TILE, y, 5, fx.TUNE[A.items[i].c]);
 }
 
 function lose(i) {
@@ -476,7 +505,7 @@ function reachable(s) {
   if (p.mark & 8) return false;
   const t = Math.max(0, s.b - R.beat);
   const aim = s.y + (s.ch ? 2 : 0);
-  const y = f.y - DOG_H / 2;
+  const y = p.y - DOG_H / 2;
   if (!f.air) return aim > y - 1.7 - t * 4;
   const guess = y + p.vy * t + (p.vy > 0 ? 0 : 4 * t * t);
   return Math.abs(guess - aim) < 1.6 + t * 2.5;
@@ -495,12 +524,6 @@ function gate() {
   gateAt++;
 }
 
-function danger(dt) {
-  mood += (threat - mood) * (1 - Math.exp(-dt / 700));
-  const h = L.hunter;
-  if (h && h.kind === "drill" && R.beat > h.from - 2 && R.beat < h.to) hum("rumble", 0.2 + mood * 0.3);
-}
-
 export function runCue(name, e) {
   const f = R.front;
   if (!f || e.id !== f.id) return false;
@@ -512,7 +535,7 @@ export function runCue(name, e) {
     for (let i = 0; i < L.drums.length; i++) if (Math.abs(L.drums[i].x + L.drums[i].w / 2 - R.x) < L.drums[i].w / 2 + 1.5) best = i;
     if (best >= 0) hitDrum[best] = R.beat;
     fx.emit(x, y, 9, fx.SPARK);
-    if (best < 0 || !beaten[best]) sfx("drum", 0.6, best < 0 ? 1 : toneOf(L.drums[best]));
+    if (best < 0 || !beaten[best]) sfx(soundOf("drum"), 0.6, best < 0 ? 1 : toneOf(L.drums[best]));
     if (best >= 0) beaten[best] = true;
   } else if (name === "bubble") {
     fx.emit(x, (f.y - 0.7) * TILE, 12, fx.BUBBLE);
@@ -532,53 +555,18 @@ export function runCue(name, e) {
 
 const shown = (x0, x1) => x1 * TILE > V.camX - 16 && x0 * TILE < V.camX + V.w + 16;
 
-function wheels() {
-  if (A.track) {
-    const w = A.track.width;
-    const y = L.rail * TILE;
-    const off = ((R.clock / TICK) * TRACK) % w;
-    for (let x = Math.floor((V.camX + off) / w) * w - off; x < V.camX + V.w; x += w) blit(A.track, x, y);
-  }
-  const f = Math.floor((R.clock / TICK) * 15);
-  let pair = -1;
-  for (let i = 0; i < A.spin.length; i++) {
-    const s = A.spin[i];
-    const x = s[0];
-    const y = s[1];
-    if (x < V.camX - 40 || x > V.camX + V.w + 40) {
-      pair = -1;
-      continue;
-    }
-    const q = ((f % 8) + 8) % 8;
-    if (s[2]) {
-      blit(A.drive[q], x - 13, y - 13);
-      if (pair >= 0) {
-        const a = (q / 8) * Math.PI * 2;
-        blit(A.rod, (x + pair) / 2 - 22 + Math.cos(a) * 7, y - 4 + Math.sin(a) * 7);
-      }
-      pair = pair >= 0 ? -1 : x;
-    } else blit(A.wheels[((f % 4) + 4) % 4], x - 7, y - 7);
-  }
-  for (let i = 0; i < A.steam.length; i++) {
-    const x = A.steam[i][0];
-    const y = A.steam[i][1];
-    if (x < V.camX - 80 || x > V.camX + V.w + 80) continue;
-    for (let k = 0; k < 6; k++) {
-      const t = (R.beat + 8 - k * 0.5) % 3;
-      const puff = A.smoke[Math.min(3, Math.floor((t / 3) * 4))];
-      const id = Math.floor((R.beat + 8 - k * 0.5) / 3);
-      g.globalAlpha = 0.85 - t * 0.22;
-      blit(puff, x - 12 - t * 26, y - 12 - t * (14 + ((id * 7 + k * 5) % 5)));
-    }
-    g.globalAlpha = 1;
-  }
+function sound(name, b, gain, rate = 1) {
+  const file = soundOf(name);
+  if (file) hitAt(file, secondsAt(b), gain, rate);
 }
 
 function pipes() {
   for (let i = 0; i < L.pipes.length; i++) {
     const s = L.pipes[i];
     if (!shown(s.x, s.x + s.w)) continue;
-    const y = Math.round((s.y - pipeAt(s, R.beat)) * TILE);
+    const up = pipeAt(s, R.beat);
+    if (show.pipe && show.pipe(s, up) !== false) continue;
+    const y = Math.round((s.y - up) * TILE);
     const img = A.pipes[i];
     const end = s.y + s.h < L.h ? (s.y + s.h) * TILE : Math.max(L.h * TILE, V.camY + V.h);
     part(img, 0, 0, img.width, Math.min(24, end - y), s.x * TILE, y);
@@ -588,26 +576,27 @@ function pipes() {
 
 function steps() {
   const f = R.front;
+  const p = f ? packs[f.f.c % 8] : null;
   const on = f && !f.air && !f.f.in;
   for (let i = 0; i < L.steps.length; i++) {
     const s = L.steps[i];
     if (!shown(s.x, s.x + s.w)) continue;
-    const under = on && Math.abs(f.y - s.y) < 0.4 && R.x + DOG_W / 2 > s.x + 0.3 && R.x - DOG_W / 2 < s.x + s.w - 0.6;
+    const m = mirrorAt(s.b);
+    const under = on && Math.abs(p.y - s.y) < 0.4 && R.x + DOG_W / 2 > s.x + 0.3 && R.x - DOG_W / 2 < s.x + s.w - 0.6;
     if (under) {
-      if (R.beat - lit[i] > 1) fx.emit((s.x + s.w / 2) * TILE, s.y * TILE, 5, fx.TUNE[pitch(s.midi)]);
+      if (R.beat - lit[i] > 1) fx.emit((s.x + s.w / 2) * TILE, turned(s.y, m) * TILE, 5, fx.TUNE[pitch(s.midi)]);
       lit[i] = R.beat;
     }
     const age = R.beat - lit[i];
+    if (show.step && show.step(s, age) !== false) continue;
     if (A.glows[i] && age < 0.9) {
       g.globalAlpha = 1 - age / 0.9;
-      blit(A.glows[i], s.x * TILE - 12, s.y * TILE - 10);
+      put(A.glows[i], s.x * TILE - 12, s.y * TILE - 10, m);
       g.globalAlpha = 1;
     }
-    blit(A.steps[i][age < 0.9 ? 1 : 0], s.x * TILE, s.y * TILE + (age < 0.12 ? 1 : 0));
+    put(A.steps[i][age < 0.9 ? 1 : 0], s.x * TILE, s.y * TILE + (age < 0.12 ? 1 : 0), m);
   }
 }
-
-const toneOf = (s) => (L.song === "express" && Math.floor(s.b / 4) === 17 ? 0.89 : 1);
 
 function drums() {
   const pos = ahead();
@@ -615,14 +604,14 @@ function drums() {
   for (let i = 0; i < L.drums.length; i++) {
     const s = L.drums[i];
     if (!shown(s.x, s.x + s.w)) continue;
-    if (pos >= 0 && f && !beaten[i] && secondsAt(s.b) - pos < 0.08 && !(packs[f.f.c % 8].mark & 8) && Math.abs(f.y - s.y) < 1.5) {
+    if (pos >= 0 && f && !beaten[i] && secondsAt(s.b) - pos < 0.08 && !(packs[f.f.c % 8].mark & 8) && Math.abs(packs[f.f.c % 8].y - s.y) < 1.5) {
       beaten[i] = true;
-      hitAt("drum", secondsAt(s.b), 0.6, toneOf(s));
+      sound("drum", s.b, 0.6, toneOf(s));
     }
     const age = R.beat - hitDrum[i];
-    const img = A.drums[i][age < 0.3 ? 1 : 0];
     const soon = Math.abs(R.beat - s.b) < 6 && R.beat < s.b - 0.1 && R.beat - Math.floor(R.beat) < 0.15;
-    blit(img, s.x * TILE, s.y * TILE + (soon ? -1 : 0));
+    if (show.drum && show.drum(s, age, soon) !== false) continue;
+    blit(A.drums[i][age < 0.3 ? 1 : 0], s.x * TILE, s.y * TILE + (soon ? -1 : 0));
   }
 }
 
@@ -633,20 +622,24 @@ function bursts() {
     const pos = ahead();
     if (pos >= 0 && !cracked[i] && secondsAt(s.b) - pos < 0.08) {
       cracked[i] = true;
-      hitAt(s.kind === "rock" ? "crumble" : "burst", secondsAt(s.b), 0.6);
+      if (soundOf(s.kind)) sound(s.kind, s.b, 0.6);
+      else sound("planks", s.b, 0.6);
     }
+    const m = mirrorAt(s.b);
     if (R.beat >= s.b) {
       struck[i] = true;
       const x = s.x * TILE;
-      const y = s.y * TILE;
-      for (let k = 0; k < 7; k++) fx.toss(A.bits[i][k % 4], x + Math.random() * s.w * TILE, y + Math.random() * s.h * TILE, 70 + Math.random() * 150, -30 - Math.random() * 110);
+      const y = (m ? 2 * m.y - s.y - s.h : s.y) * TILE;
+      const bits = (show.bits && show.bits(s)) || A.bits[i];
+      for (let k = 0; k < 7; k++) fx.toss(bits[k % bits.length], x + Math.random() * s.w * TILE, y + Math.random() * s.h * TILE, 70 + Math.random() * 150, -30 - Math.random() * 110);
       fx.emit(x + (s.w * TILE) / 2, y + (s.h * TILE) / 2, 16, fx.POOF);
-      if (seen(s.x, s.y, 2)) shake(80);
+      if (seen(s.x, y / TILE, 2)) shake(80);
       continue;
     }
     if (!shown(s.x, s.x + s.w)) continue;
     const wait = s.b - R.beat;
-    blit(A.bursts[i], s.x * TILE + (wait < 0.5 ? Math.floor(R.beat * 16) % 2 : 0), s.y * TILE);
+    if (show.burst && show.burst(s, wait) !== false) continue;
+    put(A.bursts[i], s.x * TILE + (wait < 0.5 ? Math.floor(R.beat * 16) % 2 : 0), s.y * TILE, m);
   }
 }
 
@@ -655,6 +648,7 @@ function shafts() {
     const s = L.slams[i];
     if (!shown(s.x - 1, s.x + s.w + 1)) continue;
     const a = A.slams[i];
+    if (a.own) continue;
     const mid = (s.x + s.w / 2) * TILE;
     const top = a.top * TILE;
     const y = Math.round((s.y + slamAt(s, R.beat)) * TILE);
@@ -672,8 +666,8 @@ function slams() {
     const down = slamAt(s, R.beat);
     const mid = (s.x + s.w / 2) * TILE;
     const floor = (s.y + s.h + s.drop) * TILE;
-    let soon = 9;
-    let hit = -99;
+    let soon = NEVER;
+    let hit = -NEVER;
     for (const b of s.beats) {
       if (b > R.beat) soon = Math.min(soon, b - R.beat);
       else hit = b;
@@ -686,11 +680,11 @@ function slams() {
       g.globalAlpha = 1;
       if (pos >= 0 && sounded[i] < R.beat + soon - 0.05 && secondsAt(R.beat + soon) - pos < 0.08) {
         sounded[i] = R.beat + soon;
-        hitAt("stomp", secondsAt(R.beat + soon), 0.75 * near(s.x + s.w / 2, s.y + s.h + s.drop));
+        sound("slam", R.beat + soon, 0.75 * near(s.x + s.w / 2, s.y + s.h + s.drop));
       }
     }
-    const y = Math.round((s.y + down) * TILE) + (soon < 0.4 ? 1 : 0);
-    blit(a.img, s.x * TILE + (soon < 0.4 ? (Math.floor(R.beat * 14) % 2) * 2 - 1 : 0), y);
+    a.own = !!show.slam && show.slam(s, down, soon, R.beat - hit) !== false;
+    if (!a.own) blit(a.img, s.x * TILE + (soon < 0.4 ? (Math.floor(R.beat * 14) % 2) * 2 - 1 : 0), Math.round((s.y + down) * TILE) + (soon < 0.4 ? 1 : 0));
     if (hit > a.hit && R.beat - hit < 0.3) {
       if (seen(s.x + s.w / 2, s.y + s.drop, 1)) shake(45);
       fx.emit(s.x * TILE, floor, 5, fx.PUFF_L);
@@ -707,19 +701,20 @@ function shoves() {
     if (!shown(p.x, p.x + s.w)) continue;
     const busy = R.beat > s.b0 && R.beat < s.b1;
     const pos = ahead();
-    if (pos >= 0 && shoved[i] < s.b1 && secondsAt(shoved[i]) - pos < 0.08) hitAt("shove", secondsAt(shoved[i]++), 0.6);
-    const hop = busy && (R.beat * 2) % 1 < 0.25 ? -1 : 0;
-    blit(A.shoves[i], p.x * TILE, p.y * TILE + hop);
+    if (pos >= 0 && shoved[i] < s.b1 && secondsAt(shoved[i]) - pos < 0.08) sound("shove", shoved[i]++, 0.6);
+    if (!show.shove || show.shove(s, p.x, p.y, busy) === false) blit(A.shoves[i], p.x * TILE, p.y * TILE + (busy && (R.beat * 2) % 1 < 0.25 ? -1 : 0));
     if (busy && Math.random() < 0.3) fx.emit((p.x + 0.2) * TILE, (p.y + s.h) * TILE, 1, fx.DUST);
     if (R.beat >= s.b1 + 0.4 && !fell[i]) {
       fell[i] = true;
       shake(110);
-      sfx("thud", 0.8);
+      sfx(soundOf("fall"), 0.8);
       fx.emit(p.x * TILE, (p.y + s.h) * TILE, 8, fx.PUFF_L);
       fx.emit((p.x + s.w) * TILE, (p.y + s.h) * TILE, 8, fx.PUFF_R);
     }
   }
 }
+
+const bodyY = () => R.front.y + (R.front.up ? DOG_H / 2 : -DOG_H / 2);
 
 function ribbon(i, s, a) {
   const st = state[i];
@@ -735,7 +730,7 @@ function ribbon(i, s, a) {
     part(a.ribbon, x % 16, 0, 2, a.ribbon.height, x, lineY(k) * TILE - 3 + Math.sin((k - R.beat) * Math.PI * 2) * 1.4);
   }
   g.globalAlpha = 1;
-  if (st === GOT && Math.random() < 0.5) fx.emit(beatX(R.beat) * TILE, R.front.y * TILE - 6, 1, fx.TUNE[a.c]);
+  if (st === GOT && Math.random() < 0.5) fx.emit(beatX(R.beat) * TILE, bodyY() * TILE, 1, fx.TUNE[a.c]);
 }
 
 function notes() {
@@ -759,12 +754,12 @@ function notes() {
     }
     if (a.ribbon) ribbon(i, s, a);
     const x = s.x * TILE;
-    const y = s.y * TILE;
+    const y = turned(s.y, mirrorAt(s.b)) * TILE;
     if (st === GOT) {
       if (age >= FLY + POP || !R.front) continue;
       const k = Math.min(1, age / FLY);
       const dx = R.x * TILE + 3;
-      const dy = (R.front.y - DOG_H / 2) * TILE;
+      const dy = bodyY() * TILE;
       if (k < 1) blit(a.note[0], x + (dx - x) * k * k - 8, y + (dy - y) * k * k - 8);
       else blit(A.pop[Math.min(3, Math.floor(((age - FLY) / POP) * 4))], dx - 14, dy - 14);
       continue;
@@ -782,57 +777,42 @@ function notes() {
   }
 }
 
-function bonk(b) {
+export function bonk(b) {
   for (const q of bumpers) if (b >= q && b < q + BONK) return (b - q) / BONK;
   return 1;
 }
 
 function hunter() {
   const h = L.hunter;
-  if (!h) return;
+  if (!h || !show.hunter) return;
   const t = R.beat - h.from;
   const left = h.to - R.beat;
   if (t < -0.5 || left < -4) return;
   const enter = Math.max(0, Math.min(1, t / 2));
-  const k = enter * (2 - enter) * Math.max(0, Math.min(1, 1 + left / 4));
-  const beat = R.beat - Math.floor(R.beat);
-  const room = R.x * TILE - V.camX;
-  if (h.kind === "drill") machine(t, k, beat, room);
-  else ghost(k, room);
+  show.hunter(t, enter * (2 - enter) * Math.max(0, Math.min(1, 1 + left / 4)));
 }
 
-function ghost(k, room) {
-  const base = Math.min(room, 56) * (0.45 + 0.3 * mood) - 22;
-  const reach = -40 + (40 + base + (38 - base) * peek()) * k;
-  const b = beatOf((V.camX + reach + 30) / TILE);
-  const hit = bonk(b);
-  const back = hit < 1 ? Math.sin(hit * Math.PI) * 16 : 0;
-  const x = V.camX + reach - back;
-  const y = (pathY(b) - 4.4) * TILE + Math.sin(R.beat * Math.PI) * 4 + back * 0.4;
-  if (hit < 0.06) fx.emit(x + 26, y - 6, 3, fx.STARS);
-  const img = hit < 0.8 ? A.shy[Math.floor(R.beat * 3) & 1] : A.creep[Math.floor(R.beat * 2) & 3];
-  if (hit < 0.12) g.drawImage(img, Math.round((x - 30) * V.S) - V.px, Math.round((y - 40) * V.S) - V.py, 60 * V.S, 80 * V.S);
-  else blit(img, x - 38, y - 36);
+function rides(name) {
+  if (!show[name]) return;
+  for (let i = 0; i < L.rides.length; i++) {
+    const s = L.rides[i];
+    if (R.beat < s.b - AHEAD || R.beat > s.b + s.len + AHEAD) continue;
+    const f = R.front;
+    const k = (R.beat - s.b) / s.len;
+    show[name](s, k, R.x, k >= 0 && k <= 1 ? rideY(s, R.beat) : f ? packs[f.f.c % 8].y : pathY(R.beat), 0);
+    let n = 0;
+    for (let j = 0; j < line.length; j++) {
+      const p = line[j];
+      if (p.r === f || !p.shown || p.mark & 24 || p.b < s.b || p.b >= s.b + s.len) continue;
+      show[name](s, (p.b - s.b) / s.len, p.x, p.y, ++n);
+    }
+  }
 }
 
-function machine(t, k, beat, room) {
-  const base = V.portrait ? AWAY : room * (0.76 + 0.12 * mood);
-  const reach = base + (FACE - base) * peek();
-  const b = beatOf(R.x - (room - reach) / TILE);
-  const hit = bonk(b);
-  const back = hit < 1 ? Math.sin(hit * Math.PI) * 14 : 0;
-  const jolt = beat < 0.15 ? 1 : 0;
-  const x = V.camX - 20 + (reach + 20) * k - back;
-  const y = pathY(b - 1) * TILE - 104 - jolt;
-  blit(A.drill[Math.floor(R.beat * (hit < 1 ? 2 : 6)) & 3], x - 127, y);
-  if (hit < 0.06) fx.emit(x, y + 56, 3, fx.STARS);
-  else if (Math.random() < 0.4) fx.emit(x - 4, y + 56, 1, fx.EMBERS);
-  if (t <= 0 || broke) return;
-  broke = true;
-  shake(240);
-  sfx("crumble", 1.2, 0.8);
-  for (let q = 0; q < 14; q++) fx.toss(A.rocks[q % 4], x - 30 + Math.random() * 40, y + Math.random() * 90, 60 + Math.random() * 190, -60 - Math.random() * 120);
-  fx.emit(x, y + 56, 40, fx.POOF);
+function dog(sheet, sx, w, x, y, m, turn = 0) {
+  const top = m ? 2 * m.y * TILE - y - 1 : y - CELL_H + 1;
+  if (m || turn) spun(sheet, sx, 0, w, CELL_H, x - w / 2, turn ? top + (m ? -1 : 1) : top, turn, !!m);
+  else part(sheet, sx, 0, w, CELL_H, x - w / 2, top);
 }
 
 function body(p, now) {
@@ -840,29 +820,36 @@ function body(p, now) {
   const c = r.f.c % 8;
   const x = p.x * TILE;
   const y = p.y * TILE;
+  const m = p.m;
   const a = p.mark & 7;
   const inside = (p.mark & 8) > 0;
-  const air = inside || a === ANIM.jump || a === ANIM.fall || a === RUN.SPREAD;
+  const on = inside ? null : rideOn(L, p.b);
+  const air = inside || !!on || a === ANIM.jump || a === ANIM.fall || a === RUN.SPREAD;
   if (p.was && !air) p.landed = p.b;
   p.was = air;
-  if (!air) blit(A.shadow, x - 7, y - 1);
-  const left = x - (DOG_W / 2) * TILE - 3;
-  const top = y - CELL_H + 1;
+  if (!air) put(A.shadow, x - 7, y - 1, m);
   if (r.f.nw && Math.floor(now / 110) % 2) g.globalAlpha = 0.45;
-  if (!inside && a === RUN.SPREAD && A.wings[c]) part(A.wings[c], (Math.floor(p.b * 4) & 1) * GLIDE_W, 0, GLIDE_W, CELL_H, x - 14, top);
+  if (on) {
+    const f = on.pose === "hang" ? F.hang : on.pose === "roll" ? F.fall : F.idle;
+    dog(A.dogs[c], f * CELL_W, CELL_W, x, y, m, on.pose === "roll" ? Math.floor((p.b - on.b) * 4) & 3 : 0);
+  } else if (!inside && a === RUN.SPREAD && A.wings[c]) dog(A.wings[c], (Math.floor(p.b * 4) & 1) * GLIDE_W, GLIDE_W, x, y, m);
   else {
     const f = inside ? F.fall : a === ANIM.jump ? F.jump : a === ANIM.fall || a === RUN.SPREAD ? F.fall : p.b - p.landed < 0.16 ? F.land : a === ANIM.push ? (Math.floor(p.b * 4) & 1 ? F.push2 : F.push1) : R.beat < 0 ? F.idle : Math.floor(p.b * 4) & 1 ? F.walk2 : F.walk1;
-    part(A.dogs[c], f * CELL_W, 0, CELL_W, CELL_H, left, top);
+    dog(A.dogs[c], f * CELL_W, CELL_W, x, y, m);
   }
   g.globalAlpha = 1;
   if (inside) {
     p.burst = p.b;
-    blit(A.bubble[Math.floor(p.b * 4) & 1], x - 14, y - 6 - 14);
-  } else if (p.b - p.burst < 0.3 && p.b >= p.burst) blit(A.bubble[p.b - p.burst < 0.12 ? 2 : 3], x - 14, y - 6 - 14);
+    blit(A.bubble[Math.floor(p.b * 4) & 1], x - 14, turned(p.y - DOG_H / 2, m) * TILE - 14);
+  } else if (p.b - p.burst < 0.3 && p.b >= p.burst) blit(A.bubble[p.b - p.burst < 0.12 ? 2 : 3], x - 14, turned(p.y - DOG_H / 2, m) * TILE - 14);
 }
 
-export function drawRunBack() {
-  wheels();
+export function drawRunFar(now) {
+  if (show.far) show.far(now);
+}
+
+export function drawRunBack(now) {
+  if (show.back) show.back(now);
   pipes();
   steps();
   drums();
@@ -873,6 +860,7 @@ export function drawRunBack() {
 export function drawRun(now) {
   slams();
   hunter();
+  rides("ride");
   notes();
   home(now);
   const n = line.length;
@@ -880,6 +868,8 @@ export function drawRun(now) {
     const p = line[(n + n - 2 - i) % n];
     if (p.shown && !(p.mark & 16)) body(p, now);
   }
+  rides("over");
+  if (show.front) show.front(now);
 }
 
 function home(now) {

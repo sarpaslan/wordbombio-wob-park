@@ -13,10 +13,11 @@
     "dev": "node --env-file-if-exists=.env --import tsx server.ts --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
+    "play": "wordbomb preview client --mode play.ts --seats 1-8",
     "preview": "wordbomb preview client --host preview.js"
   },
   "dependencies": {
-    "@wordbombio/sdk": "5.21.0",
+    "@wordbombio/sdk": "5.24.0",
     "tsx": "^4.19.2"
   },
   "devDependencies": {

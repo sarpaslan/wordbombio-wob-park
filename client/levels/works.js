@@ -1,290 +1,208 @@
-import { helpers, ledge, level, plateWidth } from "./kit.js";
+import { ledge, level, plateWidth } from "./kit.js";
 
 const G = 24;
 
-function press(a, x, top, w, period, at, rise = 6) {
-  return a.stomp(x, top - rise - 4, w, 4, rise, period, at);
-}
+const ram = (a, x, ceil, floor, w, period, at) => a.stomp(x, ceil, w, 3, floor - ceil - 3, period, at);
 
 function assemblyLine(n) {
-  const need = Math.max(1, n - 1);
-  const k = Math.max(1, helpers(n, n > 5 ? 3 : 2));
-  const H = ledge(k);
-  const t = 66 + Math.max(4, Math.ceil(n * 1.7));
-  const pw = plateWidth(need) + (n === 1 ? 0 : 2);
-  const gx = t + (n === 1 ? 10 : 2) + Math.ceil(pw);
-  const r = gx + 1.5;
-  const m = r + 14 + Math.max(4, Math.ceil(n * 1.7));
-  const e = m + 14;
-  const a = level("Assembly Line", e + 39, 30);
-  a.ground(0, 17, G).ground(17, 35, G + 1).belt(17, G, 18, 2.5).ground(35, 43, G);
-  press(a, 18.5, G, 3, 3, 0);
-  press(a, 30, G, 3, 3, 1.5);
-  a.ground(43, 60, G + 1).belt(43, G, 17, -3).ground(60, 64, G + 3).spikes(60, G + 3, 4).ground(64, t, G);
-  press(a, 47, G, 3, 2.8, 0.7);
-  press(a, 55.5, G, 3, 2.8, 2.1);
-  a.ground(t, gx, G + 1).belt(t, G, gx - t, n === 1 ? -1.2 : -5).gate(gx, G, 6);
-  a.L.plates.push({ x: gx - pw, y: G - 0.25, w: pw, h: 0.25, need, gate: 0, group: 0 });
-  if (n === 1) press(a, t + 5.5, G, 2.5, 4, 0).step(t - 4, G);
-  a.ground(gx, r + 1, G).block(r, G - 1, 1, 1);
-  a.ground(r + 1, r + 10, G + 1).belt(r + 1, G, 9, -2.5).ground(r + 10, m, G);
-  if (n > 1) a.plate(r + 1, G, 1, 0, 1).step(r + 11, G);
-  press(a, r + 5.5, G, 2.5, 3, 1);
-  a.ground(m, e, G + 1);
-  if (n === 1) press(a, m + 1, G, 2.5, 3, 0.5, 7.5).belt(m, G, e - m, 2.5).block(m + 8, G - 1, 1, 1).step(m - 3, G);
-  else a.belt(m, G, e - m, -7);
-  a.block(m + 8, G - H, 4, 1).key(m + 10, G - H);
-  a.ground(e, e + 7, G).ground(e + 7, e + 25, G + 3).spikes(e + 7, G + 3, 3).spikes(e + 21, G + 3, 4).belt(e + 10, G, 11, -3);
-  press(a, e + 14, G, 3, 2.8, 1.2);
-  a.ground(e + 25, e + 39, G).door(e + 32, G);
-  a.spawn(0, G);
-  a.sign(14, G, "stomp").sign(39, G, "belt");
-  a.deco("pipes", 6.5, G).deco("furnace", e + 3, G).deco("gears", e + 28, G).deco("barrels", e + 37, G);
+  const [one, two, three] = [40, 31, 22];
+  const solo = n === 1;
+  const hold = n > 5 ? 2 : 1;
+  const H = ledge([0, 1, 1, 2, 2, 3, 3, 3][n - 1]);
+  const pw = solo ? 4 : plateWidth(hold);
+  const a = level("Assembly Line", 104, 48);
+  a.ground(0, 27, one).ground(27, 45, one + 1).belt(27, one, 18, 3).ground(45, 52, one).ground(52, 70, one + 1).belt(52, one, 18, -3).ground(70, 78, one);
+  a.ground(78, 84, one + 1).lift(78, one, 6, [[0, 0], [0, 0], [0, two - one], [0, two - one], [0, 0]], 7).ground(84, 104, three);
+  ram(a, 20, two + 1, one, 3, 3, 0);
+  ram(a, 35, two + 1, one, 3, 2.8, 1.4);
+  ram(a, 56, two + 1, one, 3, 2.8, 0.7);
+  ram(a, 64, two + 1, one, 3, 2.8, 2.1);
+  a.block(16, two, 14, 1).belt(30, two, 40, -4.5).block(70, two, 8, 1);
+  for (const x of [64.4, 52.7, 41]) ram(a, x, three + 1, two, 2, 2.6, 0);
+  a.block(28.5, two - 2.25, 8, 0.5).block(21.5, two - 4.5, 5, 0.5).block(28, two - 6.75, 3.5, 0.5).block(12, two - 6.75, 7, 0.5);
+  a.block(33, three, 23, 1).belt(56, three, 16, -3).block(72, three, 12, 1).gate(37.5, three, 6);
+  a.L.plates.push({ x: 30, y: two - 0.25, w: pw, h: 0.25, need: hold, gate: 0, group: 0 });
+  if (solo) a.block(29, two - 1, 1, 1).step(72.5, two);
+  else a.block(41, three - 2.25, 4, 0.5).bone(43, three - 2.25, 0);
+  a.block(50, three - H, 4, 1).key(52, three - H);
+  a.block(61.5, 0, 6, 12, { pillar: 1 });
+  ram(a, 63, 12, three, 3, 2.8, 0);
+  a.door(96, three).spawn(0, one);
+  a.bone(13.5, two - 6.75).bone(58.6, two - 4.9);
+  a.sign(14.5, one, "stomp").sign(48.5, one, "belt");
+  a.deco("pipes", 5, one).deco("barrels", 75.8, one).deco("gears", 19, two).deco("furnace", 74.6, two).deco("bombrack", 77, three).deco("furnace", 89, three).deco("barrels", 101.5, three);
   return a.L;
 }
 
-const bob = (a, x, top, r, period, at) => a.saw(x, top - 0.6, r, [[0, 0], [0, -5.2], [0, 0]], period, at);
-
-const MACHINES = [
-  (a, x) => {
-    a.ground(x, x + 13, G + 1).belt(x, G, 13, -3);
-    press(a, x + 5.5, G, 3, 2.8, 0);
-    return x + 13;
-  },
-  (a, x) => {
-    a.ground(x, x + 4, G + 3).spikes(x, G + 3, 4).ground(x + 4, x + 12, G);
-    bob(a, x + 8.5, G, 1.25, 2.4, 0);
-    return x + 12;
-  },
-  (a, x) => {
-    a.ground(x, x + 11, G + 1).belt(x, G, 11, -3.5);
-    bob(a, x + 6, G, 1.25, 2.4, 1);
-    return x + 11;
-  },
-  (a, x) => {
-    a.ground(x, x + 3, G + 3).spikes(x, G + 3, 3).ground(x + 3, x + 11, G + 1).belt(x + 3, G, 8, 3);
-    a.ground(x + 11, x + 15, G + 3).spikes(x + 11, G + 3, 4);
-    press(a, x + 5.5, G, 3, 2.6, 0.6);
-    return x + 15;
-  },
-  (a, x) => {
-    a.ground(x, x + 13, G);
-    press(a, x + 2, G, 2.5, 2.4, 0);
-    press(a, x + 8, G, 2.5, 2.4, 1.2);
-    return x + 13;
-  },
-];
-const POTATO = [
-  { run: 2, fuse: 17 },
-  { run: 1, fuse: 10 },
-  { run: 2, fuse: 8 },
-  { run: 3, fuse: 9 },
-  { run: 2, fuse: 8 },
-  { run: 3, fuse: 9 },
-  { run: 4, fuse: 8.5 },
-  { run: 5, fuse: 8 },
-];
-
 const rack = (a, x, top, fuse) => a.block(x, top - 2.1, 3, 0.5).bomb(x + 1.75, top - 2.1, fuse);
 
+const LADDER = [[0, 5], [1, 3], [2, 2], [3, 1], [4, 0], [4, 0], [4, 0], [4, 0]];
+
 function hotPotato(n) {
-  const { run, fuse } = POTATO[n - 1];
-  const H = ledge(n > 4 ? 2 : 1);
-  const U = G - H;
-  const plan = level("", 1, 30);
-  let len = 0;
-  for (let i = 0; i < run; i++) len = MACHINES[i](plan, len) + 5;
-  const c = 42 + len;
-  const a = level("Hot Potato", c + 27, 30);
-  a.ground(0, 42, G);
-  rack(a, 19, G, 9);
-  a.wall(31, G, 2, 4).block(31, 0, 2, G - 4, { pillar: 1 });
-  rack(a, 36, G, fuse);
-  let x = 42;
-  for (let i = 0; i < run; i++) {
-    const e = MACHINES[i](a, x);
-    a.ground(e, e + 5, G);
-    if (i < run - 1) a.deco("worklight", e + 1.5, G);
-    x = e + 5;
+  const solo = n === 1;
+  const [passes, hops] = LADDER[n - 1];
+  const fuse = solo ? 9 : n === 2 ? 7 : 6;
+  const T = G + 8.5;
+  const F = G + 12;
+  const rungs = [];
+  for (let i = 0, y = T; i < passes + hops; i++) rungs.push((y += i < passes ? 3.5 : 2.25));
+  const B = rungs.pop();
+  const nook = rungs[1] ?? rungs[0];
+  const a = level("Hot Potato", 128, 52);
+  a.ground(0, 50, F).ground(50, 75, T);
+  rack(a, 15, F, solo ? 7 : fuse);
+  a.wall(26, F, 2, 4).block(26, 0, 2, F - 4, { pillar: 1 });
+  a.block(33.5, F - 2.25, 4, 0.5).block(28, F - 4.5, 4, 0.5).block(33.5, F - 6.75, 12.5, 0.75).block(28, F - 9, 3.5, 0.5);
+  rack(a, 40, F, fuse);
+  if (solo) a.step(43.5, F);
+  a.wall(63, T, 2, 4).block(63, 0, 2, T - 4, { pillar: 1 }).block(53.5, 0, 6, T - 9, { pillar: 1 });
+  ram(a, 55, T - 9, T, 3, 2.6, 0);
+  a.block(75, T, 5, nook - T - 3).ground(75, 80, nook).ground(80, 90, B);
+  rungs.forEach((y, i) => {
+    const w = i >= passes && (i % 2 || (i && i === passes)) ? 2.5 : 5;
+    a.block(i % 2 ? 80 : 90 - w, y, w, 0.75);
+  });
+  a.block(83, T, 3.5, 0.5);
+  rack(a, solo ? 87 : 80, B, fuse);
+  a.wall(98, T, 2, 4).block(98, 0, 2, T - 4, { pillar: 1 });
+  if (solo) a.ground(90, 128, T).key(113, T);
+  else {
+    const need = Math.max(1, n - 5);
+    a.block(90, T, 18, B - T - 6, { pillar: 1 }).ground(90, 108, B).L.gates.push({ x: 91, y: B - 6, w: 1.5, h: 6 });
+    a.ground(108, 114, B + 1).lift(108, B, 6, [[0, 0], [0, 0], [0, T - B], [0, T - B], [0, 0]], 6).ground(114, 128, T);
+    a.plate(101.5, T, need, 0).key(100, B);
   }
-  a.ground(c, c + 8, G).door(c + 1, G);
-  if (n === 1) a.step(c - 3.5, G);
-  a.ground(c + 8, c + 27, U).wall(c + 17, U, 2, 4).block(c + 17, 0, 2, U - 4, { pillar: 1 }).key(c + 21.5, U);
-  a.spawn(0, G);
-  a.sign(14.9, G, "bomb").sign(26.5, G, "wall");
-  a.deco("bombrack", 4, G).deco("gears", c + 11, U).deco("barrels", c + 25, U);
+  a.door(121, T).spawn(0, F);
+  a.bone(29.5, F - 9).bone(76.5, nook);
+  a.sign(10.8, F, "bomb").sign(22, F, "wall");
+  a.deco("gears", 2.6, F).deco("worklight", 38.6, F).deco("bombrack", 55, T).deco("pipes", 67.6, T).deco("worklight", 95, T).deco("furnace", 117.4, T).deco("barrels", 125.6, T);
   return a.L;
 }
 
 const under = (top, up = 0) => top - 5.5 - up * 1.5;
 
-const SPELL = [
-  { hall: "BOMB", belt: "WORD", up: 1 },
-  { hall: "FUSE", belt: "BOOM", up: 1 },
-  { hall: "FUSE", belt: "WORDS", up: 2 },
-  { hall: "FUSE", belt: "PARTY", up: 2 },
-  { hall: "SPARK", belt: "PARTY", up: 3 },
-  { hall: "SPARK", belt: "WORDS", up: 3 },
-  { hall: "ROCKET", belt: "PUPPY", up: 3 },
-  { hall: "ROCKET", belt: "PUPPY", up: 3 },
+const PRINT = [
+  { hall: "BOMB", low: [58, 48], high: [53, 63], turns: [0, 0, 1, 1] },
+  { hall: "FUSE", low: [58, 48], high: [53, 63], turns: [0, 1, 0, 1] },
+  { hall: "FUSE", low: [58, 48], high: [63, 53], turns: [1, 0, 1, 0] },
+  { hall: "SPARK", low: [55, 63, 47], high: [59, 51], turns: [0, 1, 0, 1, 0] },
+  { hall: "SPARK", low: [55, 63, 47], high: [59, 51], turns: [0, 1, 0, 1, 0] },
+  { hall: "ROCKET", low: [55, 63, 47], high: [59, 51, 65], turns: [0, 1, 0, 1, 0, 1] },
+  { hall: "ROCKET", low: [55, 63, 47], high: [59, 51, 65], turns: [0, 1, 0, 1, 0, 1] },
+  { hall: "ROCKET", low: [55, 63, 47], high: [59, 51, 65], turns: [0, 1, 0, 1, 0, 1] },
 ];
-const HALL = { 2: [1, 0], 3: [1, 2, 0] };
-const MIX = { 4: [2, 0, 3, 1], 5: [3, 1, 4, 0, 2] };
 
 function spellIt(n) {
-  const { hall, belt, up } = SPELL[n - 1];
-  const U = G - 6.5;
-  const st = 6.5 - ledge(up);
-  const s = 50;
-  const d = s + 3 + hall.length * 4.5;
-  const g2 = d + 5;
-  const b0 = g2 + 15;
-  const b1 = b0 + 5 + belt.length * 4;
-  const g3 = b1 + 5;
-  const a = level("Spell It", g3 + 21, 30);
-  a.ground(0, b0 - 7, G).word("WOB", 0, [[31, under(G)], [21, under(G)], [26, under(G)]]).gate(36, G, 7);
-  if (st === 3) a.block(39, G - 1.5, 2, 1.5).plank(43.5, G - 3, s - 43.5);
-  if (st === 1.5) a.block(42.5, G - 1.5, s - 42.5, 1.5);
-  if (n === 1) a.step(45, G - 3);
-  a.block(s, U, d - s, 1);
-  const high = n > 6 ? 2 : n > 3 ? 1 : 0;
-  a.word(hall, 1, [...hall].map((_, i) => {
-    const row = i % 2;
-    const count = row ? Math.floor(hall.length / 2) : Math.ceil(hall.length / 2);
-    const k = (i - row) / 2;
-    const x = s + 3 + HALL[count][k] * 9 + row * 4.5;
-    return row ? [x, under(G)] : [x, under(U, i ? 0 : high)];
-  }));
-  a.gate(g2, G, 7);
-  a.ground(b0 - 7, b0 - 4, G + 3).spikes(b0 - 7, G + 3, 3).ground(b0 - 4, b0, G).ground(b0, b1, G + 1).belt(b0, G, b1 - b0, -2.5);
-  a.word(belt, 2, [...belt].map((_, i) => [b0 + 4 + MIX[belt.length][i] * 4, under(G, n > 1 ? i % 2 : 0)]));
-  a.ground(b1, g3 + 21, G).gate(g3, G, 9);
-  a.key(g3 + 7, G).door(g3 + 12, G);
-  a.spawn(0, G).sign(16.8, G, "spell");
-  a.deco("furnace", 4, G).deco("pipes", g2 + 4.6, G).deco("bombrack", g3 + 17.5, G);
+  const { hall, low, high, turns } = PRINT[n - 1];
+  const F = G + 14;
+  const U = F - 7;
+  const T = F - 11;
+  const up = Math.max(1, Math.min(3, n - 1));
+  const seen = [0, 0];
+  const a = level("Spell It", 126, 46);
+  a.ground(0, 88, F).word("WOB", 0, [[27, under(F)], [17, under(F)], [22, under(F)]]).gate(33, F, 6);
+  a.block(37, F - 2.25, 3.5, 0.5).block(42, F - 4.5, 3, 0.5).block(46.5, U, 21.5, 1);
+  a.word(hall, 1, turns.map((t) => (t ? [high[seen[1]++], under(U)] : [low[seen[0]++], under(F)]))).gate(68, F, 6);
+  const nest = n < 4 ? 53 : 51;
+  a.block(nest - 9.5, U - 2.25, 2.5, 0.5).block(nest - 5.5, U - 4.5, 3, 0.5).bone(nest + 1, under(U));
+  a.spring(73.5, F).word("PRESS", 2, [[70, under(F)], [73.5, F - 9], [90.5, under(T)], [99.5, under(T)], [82, under(F, up)]]);
+  if (n === 1) a.step(79.5, F);
+  a.ground(88, 95, F + 1).lift(88, F, 7, [[0, 0], [0, 0], [0, T - F], [0, T - F], [0, 0]], 6);
+  a.ground(95, 126, T + 1).belt(95, T, 11, -3).block(106, T, 20, 1).gate(109, T, 6);
+  a.bone(83, under(F, up));
+  a.key(115, T).door(119, T).spawn(0, F);
+  a.sign(11.5, F, "spell");
+  a.deco("gears", 2.6, F).deco("pipes", 57.5, F).deco("barrels", 78, F).deco("furnace", 111, T).deco("worklight", 122.5, T);
   return a.L;
 }
 
-const FUSE = [
-  { gates: 2, hold: 1, up: 1, fuse: 9.5 },
-  { gates: 2, hold: 1, up: 1, fuse: 8.5 },
-  { gates: 2, hold: 1, up: 2, fuse: 5.5 },
-  { gates: 3, hold: 2, up: 2, fuse: 9.5 },
-  { gates: 3, hold: 2, up: 3, fuse: 7 },
-  { gates: 3, hold: 3, up: 3, fuse: 7 },
-  { gates: 3, hold: 3, up: 3, fuse: 7 },
-  { gates: 3, hold: 4, up: 3, fuse: 7 },
-];
-const LANE = [
-  (a, x) => a.stomp(x + 8.5, G - 5.5, 3, 2, 3.5, 2.4, 0.3),
-  (a, x) => a.saw(x + 9, G - 0.6, 1.25, [[0, 0], [0, -3.6], [0, 0]], 2.2),
-  (a, x) => a.stomp(x + 4.5, G - 5.5, 2.5, 2, 3.5, 2.2, 0).stomp(x + 11, G - 5.5, 2.5, 2, 3.5, 2.2, 1.1),
-];
-
-function shortFuse(n) {
-  const { gates, hold, up, fuse } = FUSE[n - 1];
-  const U = G - 6.5;
-  const st = 6.5 - ledge(up);
-  const s = 60;
-  const run = 20;
-  const w = plateWidth(hold);
-  const b = s + 1 + Math.ceil(hold * 1.8);
-  const f = b + Math.max(4, Math.ceil(w));
-  const d = f + gates * run - 4;
-  const m = d + 12;
-  const a = level("Short Fuse", m + 28, 30);
-  a.ground(0, 18, G).ground(18, 40, G + 1).belt(18, G, 22, 3).ground(40, m + 28, G).gate(43, G, 7);
-  a.word("BOOM", 0, [[33, under(G)], [21, under(G)], [29, under(G)], [25, under(G)]]);
-  if (st === 3) a.block(49, G - 1.5, 2, 1.5).plank(53.5, G - 3, s - 53.5);
-  if (st === 1.5) a.block(52.5, G - 1.5, s - 52.5, 1.5);
-  if (n === 1) a.step(55, G - 3).block(s, U, d - s, 1);
-  else a.block(s, U, b - s, 1).belt(b, U, d - b, -2);
-  for (let i = 0; i < gates; i++) {
-    const x = f + i * run;
-    a.L.gates.push({ x, y: U + 1, w: 1.5, h: 5.5 });
-    a.plate(x + 1.5 - w, U, hold, i + 1);
-    if (n === 1) a.step(x + 4, U);
-    if (i > 0) LANE[i - 1](a, x - run + 3);
+function tickTock(n) {
+  const solo = n === 1;
+  const hold = n > 4 ? 2 : 1;
+  const wide = n > 4 ? 13 : 10;
+  const F = G + 20;
+  const U = F - 9;
+  const V = U - 6.75;
+  const M = V - 9;
+  const T = M - 9;
+  const x = 92 - wide;
+  const w = x - 7;
+  const a = level("Tick Tock", 106, 50).set({ beat: { period: 2 } });
+  const rise = (left, top, side) => {
+    for (let k = 0; k < 3; k++) a.beat(left, top - 2.25 * (k + 1), wide, (side + k) % 2, 0.5);
+  };
+  a.ground(0, 23.5, F).ground(23.5, 40, U);
+  rise(22 - wide, F, 0);
+  const perch = 31.5 + plateWidth(hold);
+  a.beat(26.5, U - 2.25, 3.5, 1, 0.5).block(31.5, U - 4.5, perch - 31.5, 0.5).beat(perch + 1.5, U - 6.75, 3, 0, 0.5).block(perch + 6, U - 9, 3, 0.5).bone(perch + 7.5, U - 9);
+  a.ground(40, 52, U + 3).spikes(40, U + 3, 12).beat(40, U, 4, 0).beat(44, U, 4, 1).beat(48, U, 4, 0).ground(52, 56.5, U);
+  a.ground(56.5, 68, U + 3).spikes(56.5, U + 3, 11.5).beat(58, U - 2.25, 3.5, 1).beat(63, U - 4.5, 3.5, 0).ground(68, 93.5, V);
+  if (!solo) {
+    a.block(70, T + 1, 1.5, V - T - 7, { pillar: 1 }).L.gates.push({ x: 70, y: V - 6, w: 1.5, h: 6 });
+    a.plate(31.5, U - 4.5, hold, 0).plate(93 - plateWidth(1), V, 1, 0, 1);
   }
-  rack(a, f + 4.5, G, fuse);
-  a.wall(m, G, 2, 4).block(m, 0, 2, G - 4, { pillar: 1 });
-  a.block(d + 5.5, G - 2.1, 2, 0.5).spring(d + 5.5, G - 2.1);
-  if (n > 1) for (let i = 0; i < gates; i++) a.plate(m + 4, G, 1, i + 1, 1);
-  a.key(m + 13, G).door(m + 18, G);
-  a.spawn(1, G);
-  a.deco("furnace", 4, G).deco("bombrack", 14, G).deco("gears", m + 9.5, G).deco("barrels", m + 25, G);
+  rise(x, V, 1);
+  a.ground(93.5, 106, M);
+  rack(a, 98.5, M, solo ? 9 : 7);
+  rise(x, M, 0);
+  a.block(94.5, M - 4.5, 3, 0.5).bone(96, M - 4.5);
+  a.block(56, T, x - 57.5, 1).wall(w - 2, T, 2, 4).block(w - 2, 0, 2, T - 4, { pillar: 1 });
+  a.key(w - 6, T).door(58.5, T).spawn(0, F);
+  a.sign(5.5, F, "beat");
+  a.deco("gears", 2.4, F).deco("worklight", 24.5, U).deco("worklight", 53.2, U).deco("furnace", 75.6, V).deco("worklight", 103, M).deco("barrels", 62.5, T);
   return a.L;
 }
 
-const R = 3.5;
 const PACE = [
-  [11.8, 13.3, 20.3, 28, 33.3],
-  [12.1, 14.1, 21.5, 31.2, 35.8],
-  [12.9, 15.9, 22.3, 33.3, 36.8],
-  [13.7, 16.8, 25, 36, 40],
-  [14.2, 16.8, 25.5, 37.5, 41.5],
-  [15, 17.2, 28.9, 39.9, 44.9],
-  [15.2, 18.4, 31, 41.2, 47.7],
-  [15.8, 18.6, 31.4, 42.3, 49.2],
+  [4.7, 12.7, 17.1, 20.7, 24.4, 30.1, 35.5, 46.5],
+  [5.9, 15, 20.4, 26.8, 31.8, 38.2, 43.5, 55.5],
+  [7.2, 17.6, 22.4, 28.6, 32.6, 40.1, 46.5, 59.5],
+  [10.5, 22.5, 27.8, 36.4, 39.8, 45.6, 51, 65.5],
+  [11, 23, 27.6, 35.6, 39.6, 46, 51, 66.5],
+  [11.8, 23.4, 28.2, 36.6, 40.4, 47, 52, 71],
+  [13, 25.4, 30.1, 39.1, 43, 49.5, 54.5, 76],
+  [14.8, 25.5, 30.1, 39.1, 43, 49.5, 54.5, 77.5],
 ];
 
 function bigBomb(n) {
-  const up = Math.max(1, helpers(n, n > 3 ? 2 : 1));
+  const R = 3;
   const hold = n > 5 ? 2 : 1;
-  const H = ledge(up);
-  const U = G - H;
-  const c = 100 + Math.ceil(n * 1.6);
-  const f = c + 14 + Math.ceil(plateWidth(hold));
-  const m = f + 14 + Math.ceil(n * 1.6);
-  const g = m + 24;
-  const dash = n < 4 ? 2 : 1;
-  const z = g + 5 + dash * 18;
-  const a = level("The Big Bomb", z + 26, 30);
-  const tall = (x) => a.L.gates.push({ x, y: G - 9, w: 1.5, h: 9 });
-  const gap = n > 4 ? 3 : 4;
-  const near = 26 - gap;
-  a.ground(0, near, G).ground(near, 26, G + 3).spikes(near, G + 3, gap);
-  a.ground(26, 38, G + 1).belt(26, G, 12, 3);
-  if (n > 4) a.ground(38, 65, G);
-  else a.ground(38, 42, G + 3).spikes(38, G + 3, 4).ground(42, 65, G);
-  a.word("RUN", 0, [[48, under(G)], [52, under(G)], [56, under(G)]]);
-  tall(62);
-  a.ground(65, 86, G);
-  press(a, 70, G, 3, 2.6, 0);
-  press(a, 79, G, 3, 2.6, -1.3);
-  a.ground(86, 96, G + 1).belt(86, G, 10, -3).ground(96, m + 2, G).block(c, U, f - c, 1);
-  if (n === 1) a.block(c, U + 1, 2, H - 1).step(c - 5, G);
-  else {
-    a.L.gates.push({ x: c, y: U + 1, w: 1.5, h: H - 1 });
-    a.plate(c + 5, U, hold, 1);
+  const pw = plateWidth(hold);
+  const [A, B, C] = [G - 7, G + 6, G + 19];
+  const a = level("The Big Bomb", 122, 52);
+  const trap = (x, w, top) => a.block(x, top + 2.5, w, 1).spikes(x, top + 2.5, w).block(x - 1, top, 1, 3.5).block(x + w, top, 1, 3.5);
+  a.block(0, A, 23, 1);
+  trap(24, 3.5, A);
+  a.block(28.5, A, 44.5, 1).word("RUN", 0, [[44, under(A)], [36, under(A)], [40, under(A)]]).gate(51, A, 7);
+  a.block(57, 0, 13, A - 8, { pillar: 1 });
+  ram(a, 58.5, A - 8, A, 3, 2.6, 0);
+  ram(a, 65.5, A - 8, A, 3, 2.6, 1.3);
+  a.belt(73, A, 13, 3).block(86, A, 3, 1);
+  a.block(84, B, 26, 1).belt(71, B, 13, 3).block(62, B, 9, 1);
+  ram(a, 75.5, A + 1, B, 3, 2.6, 0);
+  a.block(43, B, 19, 1);
+  trap(38.5, 3.5, B);
+  a.block(29, B, 8.5, 1).belt(12, B, 17, -3);
+  if (n > 1) {
+    a.block(56, A + 1, 1.5, B - A - 8, { pillar: 1 }).L.gates.push({ x: 56, y: B - 7, w: 1.5, h: 7 });
+    a.block(62, B - 2.25, pw, 0.5).plate(62, B - 2.25, hold, 1).block(48, B - 2.25, plateWidth(1), 0.5).plate(48, B - 2.25, 1, 1, 1);
   }
-  a.bomb(m - 4, G, 6).wall(m, G, 2, 9);
-  a.ground(m + 2, g + 5, G);
-  for (let i = 0; i < dash; i++) {
-    const x = g + 5 + i * 18;
-    a.ground(x, x + gap, G + 3).spikes(x, G + 3, gap).ground(x + gap, x + 14, G + 1).belt(x + gap, G, 14 - gap, 3).ground(x + 14, x + 18, G);
-  }
-  a.word("BYE", n === 1 ? 1 : 2, [[m + 11, under(G)], [m + 6.5, under(G)], [m + 15.5, under(G)]]);
-  tall(g);
-  const last = n > 4 ? 3 : 3.5;
-  a.ground(z, z + last, G + 3).spikes(z, G + 3, last).ground(z + last, z + 26, G);
-  a.key(z + 10, G).door(z + 19, G);
-  a.spawn(1, G).sign(20, G, "roll");
-  a.deco("furnace", 4, G).deco("barrels", 12, G).deco("worklight", f + 2.5, G).deco("gears", z + 15, G).deco("worklight", z + 24, G);
-  const t = PACE[n - 1];
-  if (t) {
-    const y = G - R;
-    const lag = 4 + n * 0.2;
-    const tail = 5.8 + n * 1.6;
-    const [run, stomp, cliff, wall, gate] = [62, 72, c, m, g].map((x, i) => [t[i] + lag, x - tail, y]);
-    const over = cliff[0] + (tail - 2) / 7;
-    a.roll("bomb", R, [
-      [0, -14, y], [5 + n * 0.35, -11, y], run, stomp, cliff,
-      [over, c - 2, y], [over + 0.3, c + 1, U - R], [over + 0.3 + (f - c) / 9, f, U - R], [over + 0.7 + (f - c) / 9, f + 2.5, y],
-      wall, gate, [gate[0] + (z + 2 - gate[1]) / 6.5, z + 1, y], [gate[0] + (z + 2 - gate[1]) / 6.5 + 0.4, z + 1.75, y + 1.2],
-    ]);
-  }
+  a.ground(0, 62, C);
+  rack(a, 22, C, 6);
+  a.wall(42, C, 2, C - B - 1);
+  a.ground(62, 65.5, C + 3).spikes(62, C + 3, 3.5).ground(65.5, 92, C);
+  ram(a, 52, B + 1, C, 3, 2.6, 0.6);
+  a.block(70, C - 2.25, 3.5, 0.5).block(75, C - 4.5, 3, 0.5).bone(76.5, C - 4.5).bone(107.5, B);
+  a.spring(90, C).ground(92, 96, C + 4).spikes(92, C + 4, 4).ground(96, 122, C);
+  a.key(107, C).door(112, C).spawn(9, A).sign(17, A, "roll");
+  a.deco("furnace", 3, A).deco("worklight", 101.5, B).deco("pipes", 30, C).deco("gears", 82.4, C).deco("bombrack", 100, C).deco("barrels", 117, C);
+  const [pit, press, edge, belt, gate, side, wall, end] = PACE[n - 1].map((t) => t + 6);
+  a.roll("bomb", R, [
+    [0, -14, A - R], [pit - 5, -4, A - R], [pit, 24.5, A - R], [press, 56, A - R], [edge, 90, A - R], [edge + 0.6, 95, B - R],
+    [belt, 78, B - R], [gate, 57, B - R], [side, 11, B - R], [side + 0.6, 6, C - R], [wall, 36, C - R],
+    [end, 91.4, C - R], [end + 0.25, 94, C - 2.1], [end + 0.4, 94, C - 2.6], [end + 0.55, 94, C - 2.25],
+  ]);
   return a.L;
 }
 
-export default { id: "works", theme: 4, name: "Boom Works", levels: [assemblyLine, hotPotato, spellIt, shortFuse, bigBomb] };
+export default { id: "works", theme: 4, name: "Boom Works", levels: [assemblyLine, hotPotato, spellIt, tickTock, bigBomb] };

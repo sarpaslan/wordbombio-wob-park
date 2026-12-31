@@ -16,6 +16,45 @@ declare module "*/client/levels.js" {
     belt?: number;
     team?: number;
     flip?: number;
+    beat?: number;
+    honey?: number;
+  }
+  export interface Vine extends Spot {
+    len: number;
+    amp: number;
+    period: number;
+    at: number;
+  }
+  export interface Barrel extends Spot {
+    dir: number;
+    turn: number;
+    period: number;
+    at: number;
+    need: number;
+    auto: number;
+    far: number;
+    lane: (Spot & { path: [number, number][]; period: number; at: number }) | null;
+  }
+  export interface Idol extends Spot {
+    x0: number;
+    x1: number;
+    period: number;
+    on: number;
+    at: number;
+    back: number;
+  }
+  export interface Vent extends Spot {
+    top: number;
+    period: number;
+    at: number;
+    sway: number;
+  }
+  export interface Skip {
+    x0: number;
+    x1: number;
+    y: number;
+    need: number;
+    gate: number;
   }
   export interface Crate extends Rect {
     weight: number;
@@ -111,6 +150,7 @@ declare module "*/client/levels.js" {
     ch: string;
   }
   export interface Drum extends Spot {
+    kind?: string;
     b: number;
     w: number;
     up: number;
@@ -122,11 +162,13 @@ declare module "*/client/levels.js" {
     kind: string;
   }
   export interface Slam extends Rect {
+    kind?: string;
     drop: number;
     beats: number[];
     hold: number;
   }
   export interface Shove extends Rect {
+    kind?: string;
     b0: number;
     b1: number;
   }
@@ -137,9 +179,27 @@ declare module "*/client/levels.js" {
     midi: number;
   }
   export interface Pipe extends Rect {
+    kind?: string;
     up: number;
     beats: number[];
     hold: number;
+  }
+  export interface Ride {
+    b: number;
+    len: number;
+    kind: string;
+    y0: number;
+    y1: number;
+    high: number | number[];
+    pose: string;
+    tip?: { b: number; y: number };
+  }
+  export interface Mirror {
+    b0: number;
+    b1: number;
+    x0: number;
+    x1: number;
+    y: number;
   }
   export interface Car extends Spot {
     w: number;
@@ -161,6 +221,8 @@ declare module "*/client/levels.js" {
     cars: Car[];
     tunnels: { x: number; w: number }[];
     backs: { x: number; theme: number }[];
+    rides: Ride[];
+    mirrors: Mirror[];
     line: number[];
     way: [number, number][];
     name: string;
@@ -200,6 +262,22 @@ declare module "*/client/levels.js" {
     words: Word[];
     portals: Portal[];
     lamps: (Spot & { r: number })[];
+    vines: Vine[];
+    barrels: Barrel[];
+    idols: Idol[];
+    totems: (Spot & { order: number[]; gate: number })[];
+    vents: Vent[];
+    gulls: (Spot & { path: [number, number][]; period: number; at: number })[];
+    bones: (Spot & { gate: number })[];
+    skips: Skip[];
+    curtains: (Spot & { h: number; size: number })[];
+    turns: (Rect & { up: number })[];
+    posts: Spot[];
+    rope: number | null;
+    beat: { period: number } | null;
+    hic: { period: number } | null;
+    snack: Spot | null;
+    balloon: (Spot & { w: number }) | null;
     deco: Sign[];
     signs: Sign[];
     key: Spot | null;
@@ -215,6 +293,7 @@ declare module "*/client/levels.js" {
     levels: ((players: number) => Level)[];
   }
   export const DOG_W: number;
+  export const SIZES: { half: number; tall: number }[];
   export const DOG_H: number;
   export const JUMP: number;
   export const SPRING: number;
@@ -224,11 +303,14 @@ declare module "*/client/levels.js" {
   export const BOMB: Record<string, number>;
   export const LIGHT: number;
   export const POUNCE: number;
+  export const VINE: Record<string, number>;
+  export const BARREL: Record<string, number>;
   export const LEVEL_COUNT: number;
   export const CHAPTERS: Chapter[];
   export const CAUSES: string[];
   export const FOOTPRINT: Record<string, number>;
   export const STANDS: Record<string, number>;
+  export const HANGS: Record<string, number>;
   export function jumpHeight(grav?: number): number;
   export function jumpReach(grav?: number, drop?: number): number;
   export function ledge(helpers: number): number;
@@ -239,6 +321,7 @@ declare module "*/client/levels.js" {
   export function startOf(id: string): number;
   export function placeOf(index: number): { chapter: number; part: number; parts: number };
   export function lastPart(index: number): boolean;
+  export function golden(L: Level): number[];
   export function buildLevel(index: number, players: number): Level;
 }
 
@@ -255,8 +338,21 @@ declare module "*/client/levels/songs.js" {
 
 declare module "*/client/world.js" {
   import type { WorldDef } from "@wordbombio/sdk/world";
-  import type { Pipe, Shove, Slam, Note, Tile, Chase, Level, Mover, Rect, Saw, Spot, Stomp, Wind } from "*/client/levels.js";
+  import type { Barrel, Chase, Idol, Level, Mover, Note, Pipe, Rect, Ride, Saw, Shove, Slam, Spot, Stomp, Tile, Vent, Vine, Wind } from "*/client/levels.js";
   export const TICK: number;
+  export const VINE: Record<string, number>;
+  export const BARREL: Record<string, number>;
+  export const BUBBLE: Record<string, number>;
+  export const PASSES: number[];
+  export function wave(turns: number): number;
+  export function knotsOf(v: Vine): number;
+  export function vineAt(v: Vine, clock: number, reach: number, out: Spot): Spot;
+  export function aimAt(b: Barrel, clock: number): number;
+  export function eyesAt(s: Idol, clock: number): number;
+  export function openFor(s: Idol, clock: number): number;
+  export function sideAt(L: Level, clock: number): number;
+  export function lastBubble(v: Vent, clock: number): number;
+  export function bubbleAt(v: Vent, k: number, clock: number, out: Spot): boolean;
   export const RUN: Record<string, number>;
   export function beatAt(L: Level, clock: number): number;
   export function clockAt(L: Level, beat: number): number;
@@ -264,10 +360,15 @@ declare module "*/client/world.js" {
   export function runX(L: Level, clock: number): number;
   export function slamAt(s: Slam, beat: number): number;
   export function pipeAt(p: Pipe, beat: number): number;
+  export function rideOn(L: Level, beat: number): Ride | null;
+  export function rideY(s: Ride, beat: number): number;
+  export function rideV(s: Ride, beat: number): number;
   export function shoveAt(s: Shove, beat: number, out?: Spot): Spot;
   export function itemsOf(L: Level): (Note | Tile)[];
   export function dropIn(L: Level, clock: number, out: { y: number; ticks: number }): { y: number; ticks: number };
-  export const ANIM: { idle: number; walk: number; jump: number; fall: number; push: number };
+  export type Runner = Record<"x" | "y" | "vx" | "vy" | "gr" | "co" | "bu" | "bo" | "bg" | "bb" | "nc" | "ni" | "nm" | "rs" | "jc" | "jh" | "in" | "a", number>;
+  export function stepRunner(me: Runner, input: { jump: boolean }, w: { data: { run: number; at: number; was: number }; tick: number; cue(name: string): void }, L: Level): void;
+  export const ANIM: { idle: number; walk: number; jump: number; fall: number; push: number; hang: number; stun: number; stone: number; roll: number };
   export const GHOST_SIZE: number[];
   export function sees(L: Level, dx: number, dy: number, left: boolean | number, gx: number, gy: number, far?: number, high?: number): boolean;
   export function napAt(L: Level, x: number, y: number): boolean;

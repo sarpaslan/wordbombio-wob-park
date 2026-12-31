@@ -5,12 +5,14 @@ let L = null;
 const DEEP = 16;
 const NONE = { img: null, failed: true };
 const PLAIN = 5;
+const AGAIN = 2500;
 const sets = new Map();
 const backs = [];
 let theme = 0;
 let T = null;
 let set = null;
 let layer = null;
+let askAt = Infinity;
 let waters = [];
 const tone = { water: "#000000" };
 
@@ -48,8 +50,9 @@ function wear(s) {
   motes.glow = T.glow;
 }
 
-export function setScene(level) {
+export function setScene(level, again) {
   L = level;
+  if (again) sets.clear();
   layer = levelImage(L.index, L.players) || NONE;
   rush.x = 0;
   rush.beat = 0;
@@ -152,6 +155,7 @@ export function redoSky() {
 
 function strip(img, offset, y, color) {
   const w = img.width;
+  if (w < 2) return;
   const S = V.S;
   let x = -(((offset % w) + w) % w);
   const top = Math.round(y * S);
@@ -166,7 +170,17 @@ function strip(img, offset, y, color) {
   }
 }
 
+function askAgain(now) {
+  if (!layer.failed) askAt = Infinity;
+  else if (askAt === Infinity) askAt = now + AGAIN;
+  else if (now > askAt) {
+    askAt = Infinity;
+    layer = levelImage(L.index, L.players) || NONE;
+  }
+}
+
 export function drawBackdrop(now) {
+  askAgain(now);
   turn();
   ensureSky(set);
   const { sky, clouds, far, mid, farFill, midFill } = set;
@@ -200,7 +214,7 @@ export function drawLayer() {
   const S = V.S;
   const img = layer && layer.img;
   if (!img) {
-    if (!layer || !layer.failed) return;
+    if (!L) return;
     g.fillStyle = "#6f7891";
     for (const s of L.solids) if (s.team === undefined && s.flip === undefined) g.fillRect(Math.round(s.x * TILE * S) - V.px, Math.round(s.y * TILE * S) - V.py, s.w * TILE * S, s.h * TILE * S);
     return;
@@ -237,7 +251,7 @@ function surface(x0, x1, y, bottom, now) {
 }
 
 export function drawWater(now, tide) {
-  for (const w of L.water) surface(w.x * TILE, (w.x + w.w) * TILE, w.y * TILE, 1e5, now);
+  for (const w of L.water) surface(w.x * TILE, (w.x + w.w) * TILE, w.y * TILE, w.y + w.h < L.h ? (w.y + w.h) * TILE : 1e5, now);
   if (tide === null) return;
   const x0 = Math.min(0, Math.floor(V.camX / 32) * 32);
   surface(x0, Math.max(L.w * TILE, V.camX + V.w + 32), tide * TILE + Math.round(Math.sin(now / 420)), 1e5, now);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CAUSES, LEVEL_COUNT, startOf } from "../client/levels.js";
 import { levelOf } from "../client/world.js";
 import { DEATH_MS, LEVEL_PTS, options, PHASE } from "../src/park.js";
-import { dogOf, flatten, noErrors, Pack, park, type Game, type Saved } from "./play.js";
+import { dogOf, flat, flatten, lab, level, noErrors, Pack, park, type Game, type Saved } from "./play.js";
 
 flatten();
 afterEach(noErrors);
@@ -103,6 +103,95 @@ describe("a match", () => {
     assert.equal(t.game.world.all("dog").length, 2);
   });
 
+  it("goes on where it is when a visitor leaves, whose key a friend keeps", () => {
+    const t = park(2);
+    const { at } = t.game.state;
+    t.game.world.set(dogOf(t, "s1"), { x: 30, y: 24 });
+    t.game.world.set(dogOf(t, "s2"), { x: 34, y: 24 });
+    const late = t.join({ name: "Late" });
+    t.advance(1500);
+    const [key] = t.game.world.all("key");
+    t.game.world.set(key, { parent: dogOf(t, late.sid).id, x: 0, y: -1.5 });
+    t.advance(100);
+    t.leave(late.sid);
+    t.advance(500);
+    assert.deepEqual(["s1", "s2"].map((sid) => dogOf(t, sid).x), [30, 34]);
+    assert.equal(t.game.state.at, at, "the level did not start over");
+    assert.ok(["s1", "s2"].some((sid) => dogOf(t, sid).id === key.parent), "a friend has the key");
+  });
+
+  it("hands a lost key over as soon as a friend is out of the barrel", () => {
+    const p = lab(1, flat("key").barrel(30, 20).L);
+    const { t } = p;
+    const [a] = p.bots;
+    const late = t.join({ name: "Late" });
+    t.advance(1500);
+    t.game.world.set(a.e, { x: 30, y: 20.75, br: 1, lb: 1, parent: null });
+    const [key] = t.game.world.all("key");
+    t.game.world.set(key, { parent: dogOf(t, late.sid).id, x: 0, y: -1.5 });
+    t.advance(100);
+    t.leave(late.sid);
+    t.advance(500);
+    assert.equal(key.parent, null, "nobody can hold it yet");
+    p.play(a.jump());
+    p.idle(2000);
+    assert.equal(key.parent, a.e.id);
+  });
+
+  it("closes the gap in a roped pack when somebody leaves while the level starts over", () => {
+    const p = lab(3, flat("gap").rope().L);
+    const { t } = p;
+    t.join({ name: "Late" });
+    t.advance(1500);
+    t.game.world.set(dogOf(t, "s1"), { x: 5, y: 60 });
+    t.advance(100);
+    assert.equal(t.game.state.phase, PHASE.dead);
+    t.leave("s2");
+    t.advance(3000);
+    assert.deepEqual(t.game.world.all("dog").map((d) => d.s).sort(), [0, 1, 2]);
+    assert.equal(t.game.state.tries, 1);
+  });
+
+  it("takes in who fell asleep in a barrel that goes up and down", () => {
+    const p = lab(2, flat("lift").barrel(30, 20, { path: [[0, 0], [0, -6], [0, 0]], trip: 4 }).L);
+    const { t } = p;
+    t.game.world.set(dogOf(t, "s1"), { in: 1 });
+    t.game.world.set(dogOf(t, "s2"), { x: 30, y: 20.75, br: 1, lb: 1, parent: null });
+    t.advance(22_000);
+    assert.equal(t.game.state.phase, PHASE.clear);
+  });
+
+  it("takes in who fell asleep once everybody else is inside", () => {
+    const t = park(3);
+    for (const sid of ["s1", "s2"]) t.game.world.set(dogOf(t, sid), { in: 1 });
+    t.advance(15_000);
+    assert.equal(t.game.state.phase, PHASE.play, "there is time to think");
+    t.client("s3").world.input.set("move", 1);
+    t.advance(200);
+    t.client("s3").world.input.set("move", 0);
+    t.advance(15_000);
+    assert.equal(t.game.state.phase, PHASE.play, "it woke up in between");
+    t.advance(8_000);
+    assert.equal(t.game.state.phase, PHASE.clear);
+  });
+
+  it("starts over once when two fall and the second page is far behind", () => {
+    const p = lab(3, level("pit", 70, 40).ground(0, 30, 24).ground(40, 70, 24).spawn(2, 24).key(66, 24).door(60, 24).L);
+    const { t } = p;
+    const [a, b, c] = p.bots;
+    for (const [q, x] of [[a, 20], [b, 28], [c, 42.7]] as const) t.game.world.set(q.e, { x, y: 24 });
+    p.idle(300);
+    b.move(1);
+    c.move(-1);
+    p.idle(300);
+    (t.client(c.sid).lag as (ms: number) => void)(1400);
+    p.idle(700);
+    b.move(0);
+    c.move(0);
+    p.idle(5000);
+    assert.deepEqual([t.game.state.deaths, t.game.state.tries], [1, 1]);
+  });
+
   it("carries on with the level, the points and everyone's colour when the process comes back", () => {
     const t = park(3, { lv: 3 });
     t.leave("s1");
@@ -174,7 +263,7 @@ describe("the leaderboards", () => {
     next(t);
     assert.equal(saved.length, 0, "nothing before the chapter is done");
     clear(t, 15_000);
-    assert.deepEqual(saved.map((s) => [s.board, s.variant, s.user]), [["team", "pier", "u1"], ["team", "pier", "u2"], ["team", "pier", "u3"]]);
+    assert.deepEqual(saved.map((s) => [s.board, s.variant, s.user]), [["park-4", "pier", "u1"], ["park-4", "pier", "u2"], ["park-4", "pier", "u3"]]);
     for (const s of saved) assert.ok(Math.abs(s.ms - 80_000) <= 1000, `${s.ms} ms is what the level clocks add up to`);
     t.advance(10_000);
     assert.equal(saved.length, 3);

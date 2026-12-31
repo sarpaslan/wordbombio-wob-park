@@ -128,4 +128,6 @@ export const BURST = SWIRLS.map((colors) => ({ angle: -Math.PI / 2, spread: Math
 export const DRIFT_R = { angle: 0.15, spread: 0.3, speed: 150, life: 420, gravity: 20, size: 1, jitter: 4, colors: ["#ffffff", "#dcebfa"] };
 export const FROST = { angle: -Math.PI / 2, spread: 0.9, speed: 34, life: 520, gravity: -24, size: 1, jitter: 6, colors: ["#ffffff", "#d8f4ff", "#9fdcf5"] };
 export const SHARD = { angle: -Math.PI / 2, spread: 2.6, speed: 78, life: 520, gravity: 230, size: 1, jitter: 8, colors: ["#ffffff", "#c4efff", "#7fcdec"] };
+export const LEAF = { angle: -Math.PI / 2, spread: 2.4, speed: 34, life: 620, gravity: 80, size: 1, jitter: 8, colors: ["#8fdc4a", "#4fa83a", "#2f7a3a"] };
+export const CRUMB = { angle: -Math.PI / 2, spread: 2.6, speed: 60, life: 520, gravity: 200, size: 2, jitter: 8, colors: ["#e0a050", "#b87430", "#ffd08a"] };
 export const DRIFT_L = { ...DRIFT_R, angle: Math.PI - 0.15 };

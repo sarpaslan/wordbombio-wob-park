@@ -26,12 +26,14 @@ export const RUN = {
   SPREAD: 5,
   BUBBLE: 1.2,
   CARRY: 1,
+  PULL: 6,
 };
 
 const HIGH = 1.6;
 const PRESS = 10;
 const COL = 2;
 const LOOK = 16;
+const NIB = 1 / 64;
 const DOG_ANIM = { idle: 0, walk: 1, jump: 2, fall: 3, push: 4 };
 
 const SOLID = 0;
@@ -128,6 +130,45 @@ export function shoveAt(s, beat, out = push) {
   return out;
 }
 
+function knot(s, k) {
+  const n = s.high.length + 1;
+  if (k < 0) return 2 * s.y0 - s.high[0];
+  if (k > n) return 2 * s.y1 - s.high[n - 2];
+  return k === 0 ? s.y0 : k === n ? s.y1 : s.high[k - 1];
+}
+
+export function rideY(s, beat) {
+  if (s.tip) {
+    const before = beat < s.tip.b;
+    const u = before ? (beat - s.b) / (s.tip.b - s.b) : (s.b + s.len - beat) / (s.b + s.len - s.tip.b);
+    const y = before ? s.y0 : s.y1;
+    return y + (s.tip.y - y) * Math.max(0, Math.min(1, u));
+  }
+  const t = Math.max(0, Math.min(1, (beat - s.b) / s.len));
+  if (!Array.isArray(s.high)) return s.y0 + (s.y1 - s.y0) * t - s.high * 4 * t * (1 - t);
+  const n = s.high.length + 1;
+  const i = Math.min(n - 1, Math.floor(t * n));
+  const u = t * n - i;
+  const a = knot(s, i - 1);
+  const b = knot(s, i);
+  const c = knot(s, i + 1);
+  const d = knot(s, i + 2);
+  return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+}
+
+export function rideV(s, beat) {
+  const to = Math.min(s.b + s.len, Math.max(s.b, beat) + NIB);
+  return (rideY(s, to) - rideY(s, to - NIB * 2)) / (NIB * 2);
+}
+
+export function rideOn(L, beat) {
+  for (let i = 0; i < L.rides.length; i++) {
+    const s = L.rides[i];
+    if (beat >= s.b && beat < s.b + s.len) return s;
+  }
+  return null;
+}
+
 function planOf(L) {
   const known = plans.get(L);
   if (known && known.solids === L.solids && known.notes === L.notes) return known;
@@ -146,13 +187,14 @@ function planOf(L) {
     near.push(things.filter((t) => t.x < (c + 1) * COL + HALF && t.x + t.w > c * COL - HALF));
     let low = 0;
     for (const t of things) if (t.type !== SLAM && t.x < (c + 1) * COL + LOOK && t.x + t.w > c * COL - LOOK) low = Math.max(low, t.y);
+    for (const r of L.rides) if (beatX(r.b) < (c + 1) * COL + LOOK && beatX(r.b + r.len) > c * COL - LOOK) low = Math.max(low, r.y0, r.y1);
     deep.push(low + HIGH);
   }
   const items = [...L.notes, ...L.tiles].sort((a, b) => a.i - b.i);
   const plan = { solids: L.solids, notes: L.notes, near, deep, items, rests: [] };
   plans.set(L, plan);
   for (let b = 0; b <= SONGS[L.song].beats; b++) {
-    const y = restAt(plan, b);
+    const y = restAt(L, plan, b);
     if (y !== null) plan.rests.push({ b, y });
   }
   return plan;
@@ -160,9 +202,12 @@ function planOf(L) {
 
 const cell = (list, x) => list[Math.max(0, Math.min(list.length - 1, Math.floor(x / COL)))];
 
-function restAt(plan, b) {
+function restAt(L, plan, b) {
+  const ride = rideOn(L, b);
+  if (ride && ride.b + ride.len - b >= 0.5) return rideY(ride, b);
   let y = null;
   for (let q = b - 0.25; q <= b + 0.75; q += 0.125) {
+    if (rideOn(L, q)) continue;
     const x = beatX(q);
     let top = Infinity;
     for (const t of cell(plan.near, x)) {
@@ -205,7 +250,20 @@ function shape(t, beat) {
   return boxAt;
 }
 
-export const touch = { drum: null, tile: null, crash: false, landed: false, leap: false };
+export const touch = { drum: null, tile: null, crash: false, landed: false, leap: false, ride: null };
+
+function carry(me, s, beat, db) {
+  touch.drum = null;
+  touch.tile = null;
+  touch.crash = false;
+  touch.landed = false;
+  me.y = rideY(s, beat) + (me.y - rideY(s, beat - db)) * Math.max(0, 1 - RUN.PULL * db);
+  me.vy = rideV(s, beat);
+  me.gr = 0;
+  me.co = 0;
+  me.bo = 1;
+  me.bg = 0;
+}
 
 function fly(me, held, L, beat, db) {
   const plan = planOf(L);
@@ -302,6 +360,8 @@ function toss(me, drum, beat) {
 export function move(me, held, press, L, beat, db) {
   touch.leap = false;
   me.bu = press ? Math.ceil(RUN.BUFFER / db) : Math.max(0, me.bu - 1);
+  touch.ride = rideOn(L, beat);
+  if (touch.ride) return carry(me, touch.ride, beat, db);
   if (me.bu && (me.gr || me.co)) {
     me.vy = -RUN.JUMP;
     me.gr = 0;
@@ -341,14 +401,13 @@ function wrapUp(me, w, L, clock) {
 function listen(me, w, L, beat) {
   const { items } = planOf(L);
   const cx = beatX(beat);
-  const above = me.bb ? RUN.REACH : RUN.ABOVE;
-  for (let i = me.ni; i < items.length; i++) {
+  for (let i = me.ni; i < items.length && !me.bb; i++) {
     const n = items[i];
     if (n.b - RUN.EARLY > beat) break;
     const bit = 1 << (i & 31);
     if (me.nm & bit) continue;
-    const up = me.y - DOG_H / 2 - (n.ch ? n.y + 1 : n.y);
-    const got = n.ch && !me.bb ? touch.tile === n : n.b + RUN.LATE >= beat && up <= above && up >= -RUN.REACH && Math.abs(cx - (n.ch ? n.x + 1 : n.x)) <= RUN.REACH;
+    const up = me.y - DOG_H / 2 - n.y;
+    const got = n.ch ? touch.tile === n : n.b + RUN.LATE >= beat && up <= RUN.ABOVE && up >= -RUN.REACH && Math.abs(cx - n.x) <= RUN.REACH;
     if (!got) continue;
     me.nm |= bit;
     me.nc++;
@@ -450,6 +509,6 @@ export function stepRunner(me, input, w, L) {
   if (touch.drum) w.cue("drum");
   else if (touch.landed && fell > 5) w.cue("land");
   listen(me, w, L, beat);
-  me.a = me.gr ? DOG_ANIM.walk : me.vy < 0 ? DOG_ANIM.jump : jump ? RUN.SPREAD : DOG_ANIM.fall;
+  me.a = me.gr ? DOG_ANIM.walk : touch.ride ? DOG_ANIM.idle : me.vy < 0 ? DOG_ANIM.jump : jump ? RUN.SPREAD : DOG_ANIM.fall;
   if (me.gr) for (const s of L.shoves) if (beat >= s.b0 && beat < s.b1) me.a = DOG_ANIM.push;
 }

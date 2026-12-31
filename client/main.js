@@ -1,21 +1,24 @@
-import def, { PUSH, TICK } from "./world.js";
-import { BIG, CHAPTERS, DOG_H, LEVEL_COUNT, lastPart, placeOf } from "./levels.js";
+import def, { ANIM, PUSH, TICK } from "./world.js";
+import { BIG, CHAPTERS, LEVEL_COUNT, lastPart, placeOf } from "./levels.js";
 import { dropsOf } from "./drops.js";
 import { TILE, canvas as makeCanvas, levelImage, loadArt, sprite } from "./art.js";
 import { COLORS } from "./sprites.js";
 import { V, blit, canvas as view, eye, follow, fresh, g, near, resize, seen, shake } from "./view.js";
-import { P, attach, compose, listen, recOf } from "./picture.js";
-import { drawRun, drawRunBack, R, runCue, setRun, stepRun } from "./runner.js";
+import { P, attach, compose, listen, recOf, waist } from "./picture.js";
+import { drawRun, drawRunBack, drawRunFar, dressRun, R, runCue, setRun, stepRun } from "./runner.js";
+import { dropShows, fetchShow, lostShow, showReady } from "./shows.js";
 import { cutSong, dropSongs, fetchSong, readySong, stopSong } from "./song.js";
 import { SONGS } from "./levels/songs.js";
 import { drawBackdrop, drawLayer, drawWater, loaded, motes, redoSky, setScene } from "./scene.js";
 import { boom, crateLands, drawBack, drawBooms, drawFront, drawFuses, drawLoads, drawMoving, drawWinds, setProps, springHit, stirred, toss, trapHit, useHints } from "./props.js";
 import { drawCarried, drawCauses, drawCheer, drawDark, drawDogs, drawLost, floorY, setDogs } from "./dogs.js";
+import { drawKnots, drawRopes, setRopes, stepRopes } from "./ropes.js";
+import { setToys, stepToys, toysBack, toysFront, toysMoving } from "./toys.js";
 import { drawBall, drawBallMark, drawGhosts, setGhosts } from "./ghosts.js";
 import { drawHud, drawIris, drawOffscreen, drawStale, setHud } from "./hud.js";
 import { bubbles } from "./bubbles.js";
 import { bubbleSpot, clearNames, drawTags, forget, nameClicks, redoTags, setTagHeight, showCursor } from "./tags.js";
-import { hush, initSound, musicOn, playMusic, resumeMusic, setMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
+import { hush, initSound, loadEffects, musicOn, playMusic, resumeMusic, setMusic, sfx, stopHums, tickHums, wbSound } from "./sound.js";
 import * as fx from "./fx.js";
 
 const wb = window.wb;
@@ -25,9 +28,12 @@ const CLEAR_MS = 2600;
 const CHAPTER_MS = 4200;
 const SHUT_MS = 230;
 const OPEN_MS = 170;
+const BLIND_MS = 2000;
 const HEAVE_S = PUSH.HEAVE / TICK;
 const ROLL_S = 0.5;
+const RUNG = [1, 1.122, 1.26, 1.498, 1.682, 2];
 const FIREWORKS = COLORS.map((c) => ({ ...fx.FIREWORK, colors: [c, "#ffffff"] }));
+const LEAPS = ["Space", "ArrowUp", "KeyW"];
 const MOTE = { angle: -Math.PI / 2, spread: Math.PI * 2, speed: 6, life: 2600, gravity: -2, size: 1, jitter: 40, colors: ["#ffffff"] };
 const FLAKE = { angle: Math.PI * 0.6, spread: 0.4, speed: 16, life: 3600, gravity: 4, size: 1, jitter: 20, colors: ["#ffffff"] };
 
@@ -36,6 +42,7 @@ let lastNow = 0;
 let tagsOn = true;
 let tuneOn = true;
 let openAt = -1e9;
+let blindTill = 0;
 let shutAt = Infinity;
 let recut = 0;
 let cheerAt = Infinity;
@@ -45,6 +52,7 @@ let voteLv = -1;
 let restartAt = 0;
 let nextArt = 0;
 let away = false;
+let heard = false;
 let calmTill = 0;
 let asked = "";
 const told = new Set();
@@ -84,6 +92,7 @@ function touchPad() {
     initSound();
     pad.setPointerCapture(e.pointerId);
     held.set(e.pointerId, b);
+    if (b === "jump") world.input.tap(b);
     apply();
   });
   pad.addEventListener("pointermove", (e) => {
@@ -105,10 +114,14 @@ function touchPad() {
     initSound();
     view.setPointerCapture(e.pointerId);
     held.set(e.pointerId, "jump");
+    world.input.tap("jump");
     apply();
   });
   view.addEventListener("pointerup", up);
   view.addEventListener("pointercancel", up);
+  window.addEventListener("keydown", (e) => {
+    if (!e.repeat && P.L && P.L.song && LEAPS.includes(e.code)) world.input.tap("jump");
+  });
   window.addEventListener("blur", () => {
     held.clear();
     apply();
@@ -121,12 +134,27 @@ function songOf(index) {
   return SONGS[id] ? id : "";
 }
 
+function getShow(L) {
+  const show = fetchShow(L.song);
+  if (show.ready) return;
+  show.done.then(() => {
+    if (P.L !== L) return;
+    setScene(L, true);
+    setProps(L);
+    dressRun();
+  });
+}
+
 function onLevel(L) {
   if (!L) return;
+  dropShows(L.song, songOf(L.index + 1));
+  if (L.song) getShow(L);
   setScene(L);
   setProps(L);
   setDogs(L);
   setGhosts(L);
+  setToys(L);
+  setRopes(L);
   setHud(L);
   setRun(L);
   document.body.classList.toggle("run", !!L.song);
@@ -136,12 +164,19 @@ function onLevel(L) {
   fresh();
   const now = performance.now();
   openAt = now;
+  blindTill = now + BLIND_MS;
   recut = now + 260;
   shutAt = Infinity;
   cheerAt = Infinity;
   nextArt = now + 1500;
   sfx("tick");
-  playMusic(CHAPTERS[L.chapter].id);
+  if (heard) playMusic(CHAPTERS[L.chapter].id);
+}
+
+function hear() {
+  heard = true;
+  loadEffects();
+  playMusic(CHAPTERS[P.L.chapter].id);
 }
 
 function onHit(v, now) {
@@ -163,7 +198,7 @@ function onHit(v, now) {
 }
 
 function onLeave(r) {
-  fx.emit(r.x * TILE, (r.y - 0.75) * TILE, r.dead ? 14 : 8, fx.POOF);
+  fx.emit(r.x * TILE, waist(r) * TILE, r.dead ? 14 : 8, fx.POOF);
   wbSound("study_booth_pop", 0.6, 0.9 + Math.random() * 0.3);
 }
 
@@ -214,9 +249,12 @@ function cue(c) {
   const y = e.y;
   if (L.song && runCue(c.name, e)) return;
   const vol = c.mine ? 1 : near(x, y) * (L.song ? 0 : 0.75);
+  const a = e.fields.a;
+  const tall = r ? r.tall : 1.5;
+  const dog = e.kind === "dog";
   switch (c.name) {
     case "jump":
-      sfx("jump", vol, 0.95 + Math.random() * 0.1);
+      sfx(L.hic && r && r.jc === e.fields.jc ? "hic" : "jump", vol, (e.fields.sz === 1 ? 0.7 : 0.95) + Math.random() * 0.1);
       fx.emit(x * TILE, y * TILE, 4, fx.DUST);
       break;
     case "land":
@@ -224,11 +262,13 @@ function cue(c) {
       fx.emit(x * TILE, y * TILE, 5, fx.DUST);
       break;
     case "boop":
-      sfx("boop", vol, 0.92 + Math.random() * 0.16);
-      fx.emit(x * TILE, (y - DOG_H) * TILE, 5, fx.SPARK);
+      if (a === ANIM.stun) sfx("trip", vol);
+      else sfx("boop", vol, 0.92 + Math.random() * 0.16);
+      fx.emit(x * TILE, (y - tall) * TILE, a === ANIM.stun ? 9 : 5, fx.SPARK);
       break;
     case "back":
       if (c.mine) sfx("tick");
+      else if (e.kind === "balloon") fx.emit((x + 3) * TILE, (y - 3) * TILE, 20, fx.POOF);
       else if (r && r.kind === "crate") {
         const s = L.crates[r.f.i];
         fx.emit((x + s.w / 2) * TILE, y * TILE, 7, fx.POOF);
@@ -237,7 +277,7 @@ function cue(c) {
       break;
     case "key":
       sfx("key", c.mine ? 1 : 0.6);
-      fx.emit(x * TILE, (y - DOG_H) * TILE, 6, fx.SPARK);
+      fx.emit(x * TILE, (y - tall) * TILE, 6, fx.SPARK);
       break;
     case "open":
       sfx("unlock", Math.max(vol, 0.6));
@@ -260,29 +300,71 @@ function cue(c) {
       wbSound("cat_meow", 1.3 * Math.max(vol, 0.5), 1.15);
       break;
     case "latch":
+      if (a === ANIM.hang) {
+        sfx("vine", vol, 0.94 + Math.random() * 0.12);
+        fx.emit(x * TILE, (y - tall) * TILE, 6, fx.LEAF);
+        break;
+      }
       sfx("latch", vol);
       if (r) r.latchAt = now;
       fx.emit((x + (e.fields.l ? -0.75 : 0.75)) * TILE, (y - 0.6) * TILE, 3, fx.DUST);
       break;
     case "drop":
-      if (r) crateLands(r, now);
+      if (e.kind === "skip") sfx("letter_bad", 1);
+      else if (r) crateLands(r, now);
       break;
     case "pass":
       sfx("pass", Math.max(vol, 0.4));
-      fx.emit(x * TILE, (y - DOG_H - 1) * TILE, 8, fx.SPARK);
+      fx.emit(x * TILE, (y - tall - 1) * TILE, 8, fx.SPARK);
       break;
     case "plant":
       sfx("plant", Math.max(vol, 0.5));
       break;
     case "blast":
-      boom(x, y, now);
+      if (e.kind === "balloon") {
+        sfx("pop", 1, 0.6);
+        shake(140);
+      } else boom(x, y, now);
       break;
     case "lamp":
       sfx("lamp", Math.max(vol, 0.4));
-      fx.emit(x * TILE, (y - DOG_H) * TILE, 8, fx.SPARK);
+      fx.emit(x * TILE, (y - tall) * TILE, 8, fx.SPARK);
       break;
     case "portal":
       if (r) through(r, vol);
+      break;
+    case "freeze":
+      if (a !== ANIM.stone) break;
+      sfx("stone", vol);
+      fx.emit(x * TILE, (y - 0.7) * TILE, 12, fx.GRIT);
+      break;
+    case "bubble":
+      if (dog) sfx("bubble", vol);
+      else fx.emit(x * TILE, (y - 1) * TILE, 14, fx.CRUMB);
+      break;
+    case "pop":
+      sfx("pop", vol);
+      fx.emit(x * TILE, (y - 0.75) * TILE, 14, fx.BUBBLE);
+      break;
+    case "crumble":
+      if (!dog && e.kind !== "wall") break;
+      sfx("crumble", 1);
+      shake(200);
+      break;
+    case "note": {
+      const s = L.bones[e.fields.i];
+      const gold = !!s && s.gate < 0;
+      if (!L.song) sfx(gold ? "gold" : "bone", Math.max(vol, 0.6));
+      fx.emit(x * TILE, y * TILE, gold ? 16 : 8, fx.SPARK);
+      break;
+    }
+    case "word":
+      if (e.kind !== "totem" && e.kind !== "skip") break;
+      sfx("word", 1);
+      fx.emit((e.kind === "skip" ? middle(L.skips[e.fields.i]) : x) * TILE, (y - 3) * TILE, 30, fx.CONFETTI);
+      break;
+    case "letter":
+      if (e.kind === "skip") sfx("letter_ok", 0.8, RUNG[Math.min(5, e.fields.n % 6)]);
       break;
     case "wake":
       sfx("ghost_wake", near(x, y));
@@ -290,13 +372,21 @@ function cue(c) {
   }
 }
 
+const middle = (s) => (s.x0 + s.x1) / 2;
+
 function through(r, vol) {
   const L = P.L;
   let best = -1;
   let far = Infinity;
+  for (const s of L.turns) {
+    if (Math.abs(s.x + s.w / 2 - r.x) > s.w / 2 + 2 || Math.abs(s.y + s.h / 2 - r.y) > s.h / 2 + 3) continue;
+    sfx("turn", vol, s.up ? 1.1 : 0.9);
+    fx.emit((s.x + s.w / 2) * TILE, r.y * TILE, 12, fx.BURST[s.up ? 0 : 1]);
+    return;
+  }
   for (let i = 0; i < L.portals.length; i++) {
     const p = L.portals[i];
-    const d = Math.abs(p.x + p.w / 2 - r.x) + Math.abs(p.y + p.h / 2 - r.y + DOG_H / 2);
+    const d = Math.abs(p.x + p.w / 2 - r.x) + Math.abs(p.y + p.h / 2 - r.y + r.tall / 2);
     if (d < far) {
       far = d;
       best = i;
@@ -364,7 +454,7 @@ function askVote(list) {
 
 function restarting() {
   const s = wb.state;
-  if (!s || s.phase !== 0 || performance.now() - restartAt < 800) return;
+  if (!P.mine || !s || s.phase !== 0 || performance.now() - restartAt < 800) return;
   restartAt = performance.now();
   if ((s.n || 1) <= 1 || typeof wb.confirm !== "function") {
     wb.send("restart");
@@ -379,6 +469,8 @@ function restarting() {
     .catch(() => {});
 }
 
+const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 function iconUrl(name) {
   const big = makeCanvas(72, 72);
   const b = big.getContext("2d");
@@ -391,14 +483,13 @@ function buttons() {
   if (typeof wb.setButtons !== "function") return;
   tuneOn = musicOn();
   wb.setButtons([
-    { id: "restart", label: "Restart level (R)", icon: iconUrl("restart"), onClick: restarting },
+    { id: "restart", label: fine ? "Restart level (R)" : "Restart level", icon: iconUrl("restart"), onClick: restarting },
     { id: "names", label: "Name tags", icon: iconUrl("tag"), on: tagsOn, onClick: (on) => (tagsOn = on) },
     { id: "music", label: "Music", icon: iconUrl("music"), on: tuneOn, onClick: (on) => setMusic((tuneOn = on)) },
   ]);
 }
 
 function focusHint() {
-  const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const show = () => hint.classList.toggle("on", fine && !document.hasFocus() && !(wb.chat && wb.chat.focused) && !!wb.started && !(wb.me && wb.me.spectating));
   window.addEventListener("focus", show);
   window.addEventListener("blur", show);
@@ -439,8 +530,8 @@ function look() {
     if (!r || r.f.in || (r.gone && !P.end)) continue;
     eye.x0 = Math.min(eye.x0, r.x);
     eye.x1 = Math.max(eye.x1, r.x);
-    eye.y0 = Math.min(eye.y0, r.gy - DOG_H);
-    eye.y1 = Math.max(eye.y1, r.gy);
+    eye.y0 = Math.min(eye.y0, r.up ? r.gy : r.gy - r.tall);
+    eye.y1 = Math.max(eye.y1, r.up ? r.gy + r.tall : r.gy);
     eye.n++;
     if (!r.mine) continue;
     eye.mine = true;
@@ -457,7 +548,10 @@ function look() {
     }
     return;
   }
-  if (eye.mine) peek(L, P.mine);
+  if (eye.mine) {
+    peek(L, P.mine);
+    if (P.balloon) aloft(L.balloon.w / 2, P.mine);
+  }
   const cat = stirred();
   if (cat) {
     eye.x0 = Math.min(eye.x0, cat.x);
@@ -475,6 +569,13 @@ function peek(L, r) {
     if (away < 5) deep = Math.max(deep, Math.min(1, (5 - away) / 2.5) * (d.to - d.y - 2.5));
   }
   eye.y1 = Math.max(eye.y1, r.gy + Math.min(9.5, deep));
+}
+
+function aloft(half, r) {
+  const b = P.balloon;
+  if (b.f.st || Math.abs(r.x - b.x - half) > half + 0.6 || r.y > b.y + 0.2 || r.y < b.y - 5) return;
+  eye.y0 = Math.min(eye.y0, b.y - 12);
+  eye.y1 = Math.max(eye.y1, b.y + 3);
 }
 
 function chased(x) {
@@ -527,16 +628,16 @@ function closing(x) {
 }
 
 function iris(now) {
-  if (!loaded()) openAt = Math.max(openAt, now - 40);
   const m = P.mine;
   const L = P.L;
+  if (now < blindTill && (!loaded() || !showReady(L.song))) openAt = Math.max(openAt, now - 40);
   let k = 2;
   if (P.end) k = closing(P.still);
   else if (now > shutAt) k = now - shutAt > 1500 ? 2 : Math.max(0, 2 - ((now - shutAt) / SHUT_MS) * 2);
   else if (now - openAt < OPEN_MS) k = ((now - openAt) / OPEN_MS) * 2;
   if (k >= 2) return;
   const v = P.end && P.death ? P.death.first : m;
-  if (v && !v.f.in) drawIris(v.x, Math.min(v.y - 0.75, floorY(v.y)), k, 4);
+  if (v && !v.f.in) drawIris(v.x, Math.min(waist(v), floorY(v.y)), k, 4);
   else if (L.door && now > shutAt) drawIris(L.door.x + 1, L.door.y + 1.5, k, 4);
   else drawIris(L.spawn.x + 3, L.spawn.y - 0.75, k, 4);
 }
@@ -550,12 +651,17 @@ function camera(L, dt, now) {
 }
 
 function drawPark(dt, now) {
+  toysBack(now);
   drawMoving(dt, now);
+  toysMoving(now);
+  drawRopes();
   if (lastPhase === 1 || lastPhase === 2) drawCheer(now);
   drawDogs(now);
+  drawKnots();
   drawCarried(now);
   drawGhosts(now, false);
   drawFront(now);
+  toysFront(now);
   drawBall(now);
   drawLost(now);
   drawWinds(dt, now);
@@ -577,11 +683,12 @@ function frame(now) {
 }
 
 function draw(now) {
-  const dt = lastNow ? Math.min(100, now - lastNow) : 16;
+  const passed = lastNow ? now - lastNow : 16;
+  const dt = Math.min(100, passed);
   lastNow = now;
   clearNames();
   world.update(now);
-  compose(dt, now);
+  compose(passed, now);
   const L = P.L;
   if (!L || !P.data) {
     g.fillStyle = "#1d1f33";
@@ -597,8 +704,12 @@ function draw(now) {
     nextArt = Infinity;
     levelImage(L.index + 1, L.players);
     const song = songOf(L.index + 1);
-    if (song) fetchSong(song);
+    if (song) {
+      fetchSong(song);
+      fetchShow(song);
+    }
   }
+  if (L.song && lostShow(L.song, now)) getShow(L);
   useHints(!(wb.options && wb.options.hints === false));
   const running = !!L.song;
   if (now < recut) {
@@ -606,13 +717,18 @@ function draw(now) {
     if (P.mine) recut = now;
   }
   if (running) stepRun(dt, now);
-  else camera(L, dt, now);
+  else {
+    stepToys(now);
+    stepRopes(dt);
+    camera(L, dt, now);
+  }
   fx.step(dt);
   ambient(dt);
   party(now);
   drawBackdrop(now);
+  if (running) drawRunFar(now);
   drawLayer();
-  if (running) drawRunBack();
+  if (running) drawRunBack(now);
   drawBack(dt, now);
   if (running) drawRun(now);
   else drawPark(dt, now);
@@ -633,17 +749,19 @@ function draw(now) {
   }
   iris(now);
   drawHud(running ? R.count : undefined);
+  if (!heard && loaded()) hear();
   tickHums(dt);
   showCursor();
 }
 
 async function main() {
+  const art = loadArt();
   world = await wb.world(def);
   world.input.bind(view, {
-    keys: { move: ["ArrowLeft", "ArrowRight", "KeyA", "KeyD"], jump: ["Space", "ArrowUp", "KeyW"] },
+    keys: { move: ["ArrowLeft", "ArrowRight", "KeyA", "KeyD"], jump: LEAPS },
   });
   attach(world);
-  await loadArt();
+  await art;
   measure();
   window.addEventListener("resize", measure);
   view.addEventListener("contextrestored", () => {

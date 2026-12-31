@@ -1,12 +1,13 @@
 import { COLORS, dogSheet } from "./sprites.js";
 import { INK, TILE } from "./art.js";
-import { BIG, DOG_H, DOG_W } from "./levels.js";
+import { BIG } from "./levels.js";
 import { P, recOf } from "./picture.js";
 import { V, canvas as view, g } from "./view.js";
 import { floorY } from "./dogs.js";
 
 const tags = new Map();
 let height = 0;
+let redone = false;
 
 const SLOTS = [];
 for (let i = 0; i < 16; i++) SLOTS.push({ x: 0, y: 0, w: 0, h: 0, t: null, side: 0, mine: false });
@@ -16,6 +17,14 @@ const mouse = { x: 0, y: 0, on: false };
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif';
 const FACE = [3, 1, 12, 12];
+const LONG = 18;
+const RIGHT = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u;
+const marks = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("en", { granularity: "grapheme" }) : null;
+
+function short(name) {
+  const all = marks ? Array.from(marks.segment(name), (m) => m.segment) : [...name];
+  return all.length > LONG ? `${all.slice(0, LONG - 1).join("")}...` : name;
+}
 
 function notched(g, x, y, w, h, u) {
   g.fillRect(x + u, y, w - u * 2, h);
@@ -30,18 +39,19 @@ function render(t) {
   const c = t.canvas;
   const g = c.getContext("2d");
   g.font = `700 ${font}px ${FONT}`;
-  const name = t.name.length > 18 ? `${t.name.slice(0, 17)}...` : t.name;
+  const name = short(t.name);
   const tw = Math.ceil(g.measureText(name).width);
   const w = u + av + u * 2 + tw + u * 3;
   c.width = w;
   c.height = H + u * 2;
   const col = COLORS[t.slot % COLORS.length];
-  g.fillStyle = col;
+  const plate = t.mine ? col : INK;
+  g.fillStyle = t.mine ? INK : col;
   notched(g, 0, 0, w, H, u);
   const mid = Math.round(w / 2 / u) * u;
   g.fillRect(mid - u * 2, H, u * 4, u);
   g.fillRect(mid - u, H + u, u * 2, u);
-  g.fillStyle = INK;
+  g.fillStyle = plate;
   notched(g, u, u, w - u * 2, H - u * 2, u);
   g.fillRect(mid - u, H - u, u * 2, u);
   g.fillRect(mid - u, H, u * 2, u);
@@ -67,14 +77,16 @@ function render(t) {
     g.imageSmoothingEnabled = false;
     g.drawImage(dogSheet(col).canvas, FACE[0], FACE[1], FACE[2], FACE[3], ax + Math.round((av - fw) / 2), ay + Math.round((av - fh) / 2), fw, fh);
   }
-  g.fillStyle = INK;
+  g.fillStyle = plate;
   g.fillRect(ax, ay, u, u);
   g.fillRect(ax + av - u, ay, u, u);
   g.fillRect(ax, ay + av - u, u, u);
   g.fillRect(ax + av - u, ay + av - u, u, u);
   g.font = `700 ${font}px ${FONT}`;
   g.textBaseline = "middle";
-  g.fillStyle = "#ffffff";
+  g.textAlign = "left";
+  g.direction = RIGHT.test(name) ? "rtl" : "ltr";
+  g.fillStyle = t.mine ? INK : "#ffffff";
   g.fillText(name, ax + av + u * 2, H / 2 + Math.round(u / 3));
   t.w = w;
   t.h = H;
@@ -124,7 +136,10 @@ export function tagFor(sid, slot, mine) {
       })
       .catch(() => {});
   }
-  if (t.dirty && height > 0) render(t);
+  if (t.dirty && height > 0 && !(t.w && redone)) {
+    render(t);
+    redone = true;
+  }
   return t;
 }
 
@@ -199,6 +214,7 @@ function depthOf(r) {
 }
 
 export function drawTags(on, running, tight) {
+  redone = false;
   const S = V.S;
   let n = 0;
   for (const r of P.dogs) {
@@ -214,16 +230,16 @@ export function drawTags(on, running, tight) {
     s.w = t.w;
     s.h = t.h;
     const headX = Math.round(r.x * TILE * S) - V.px;
-    const headY = Math.round(((still ? floorY(r.y) : r.y) - DOG_H) * TILE * S) - V.py;
+    const headY = Math.round(((still ? floorY(r.y) : r.y) - (r.up ? 0 : r.tall)) * TILE * S) - V.py;
     if (rider) {
       const side = depthOf(r) % 2 === 0 ? -1 : 1;
       s.side = side;
-      s.x = side < 0 ? headX - Math.round(DOG_W * TILE * 0.5 * S) - t.w - 4 * S : headX + Math.round(DOG_W * TILE * 0.5 * S) + 4 * S;
-      s.y = headY + Math.round((DOG_H * TILE * S - t.h) / 2);
+      s.x = side < 0 ? headX - Math.round(r.half * TILE * S) - t.w - 4 * S : headX + Math.round(r.half * TILE * S) + 4 * S;
+      s.y = headY + Math.round((r.tall * TILE * S - t.h) / 2);
     } else {
       s.side = 0;
       s.x = headX - Math.round(t.w / 2);
-      s.y = headY - t.h - Math.round(t.h * 0.3) - 3 * S - (still ? 0 : r.lift * S);
+      s.y = headY - t.h - Math.round(t.h * 0.3) - 3 * S - (still ? 0 : (r.lift + (r.f.br ? 8 : 0)) * S);
     }
   }
   if (tight) thin(n);
@@ -248,7 +264,7 @@ export function bubbleSpot(sid, on) {
   if (!r) return null;
   const tag = on && !r.f.in ? tags.get(sid) : null;
   const ridden = P.dogs.some((o) => o && o.parent === r.id && !o.f.in);
-  const top = ((r.dead ? floorY(r.y) : r.y) - DOG_H) * TILE * V.S - V.py - r.lift * V.S;
+  const top = ((r.dead ? floorY(r.y) : r.y) - (r.up ? 0 : r.tall)) * TILE * V.S - V.py - r.lift * V.S;
   const gap = tag && !ridden ? tag.h * 1.3 + 3 * V.S : V.S;
   return { x: (r.x * TILE * V.S - V.px) / V.ratio, y: (top - gap) / V.ratio };
 }

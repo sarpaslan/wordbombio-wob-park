@@ -12,6 +12,7 @@
   },
   "include": [
     "server.ts",
+    "play.ts",
     "src/**/*.ts",
     "test/**/*.ts"
   ]

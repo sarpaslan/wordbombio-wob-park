@@ -1,3 +1,5 @@
+import { playsOgg, toCaf } from "./opus.js";
+
 const FILES = {
   jump: ["jump_a", "jump_b"],
   land: ["land"],
@@ -48,6 +50,20 @@ const FILES = {
   freeze: ["freeze"],
   chip: ["chip"],
   thaw: ["thaw"],
+  vine: ["vine"],
+  shoot: ["shoot"],
+  load: ["load"],
+  stare: ["stare"],
+  stone: ["stone"],
+  swish: ["swish"],
+  trip: ["trip"],
+  hic: ["hic"],
+  bone: ["bone"],
+  gold: ["gold"],
+  grow: ["grow"],
+  shrink: ["shrink"],
+  turn: ["turn"],
+  burner: ["burner"],
 };
 
 const GAIN = {
@@ -57,16 +73,19 @@ const GAIN = {
   pass: 0.085, plant: 0.1, blast: 0.145, letter_ok: 0.072, letter_bad: 0.093, word: 0.089, flip: 0.052, portal: 0.063, ghost_wake: 0.073, ghost_shy: 0.05,
   ghost_big: 0.087, lamp: 0.064, rumble: 0.061,
   drum: 0.11, burst: 0.11, bubble: 0.09, pop: 0.13, shove: 0.12, freeze: 0.07, chip: 0.12, thaw: 0.075,
+  vine: 0.091, shoot: 0.166, load: 0.123, stare: 0.114, stone: 0.126, swish: 0.058, trip: 0.082, hic: 0.056, bone: 0.051, gold: 0.079, grow: 0.063, shrink: 0.062, turn: 0.069, burner: 0.028,
 };
 
-const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40, strain: 420, creak: 700, crack: 120, gust: 500, stomp: 90, flip: 70, ghost_shy: 400, ghost_big: 1500, latch: 70 };
+const GAP = { jump: 60, land: 90, push: 120, plate_on: 80, plate_off: 80, gate: 150, tick: 40, strain: 420, creak: 700, crack: 120, gust: 500, stomp: 90, flip: 70, ghost_shy: 400, ghost_big: 1500, latch: 70, vine: 90, stare: 900, swish: 200 };
 
-const LOOPS = { fuse: [0.25, 2.85], rumble: [0.25, 3.85] };
+const LOOPS = { fuse: [0.25, 2.85], rumble: [0.25, 3.85], burner: [0.25, 3.25] };
 const MUSIC = {
   meadow: { volume: 0.2, start: 0.4, end: 100.4 },
   pier: { volume: 0.2, start: 0.4, end: 104.7467 },
+  vines: { volume: 0.2, start: 0.4, end: 102.8 },
   night: { volume: 0.2, start: 0.4, end: 104.036 },
   peaks: { volume: 0.2, start: 0.4, end: 102.2167 },
+  fair: { volume: 0.2, start: 0.4, end: 100.4 },
   works: { volume: 0.2, start: 0.4, end: 98.971 },
   stars: { volume: 0.2, start: 0.4, end: 109.491 },
 };
@@ -81,6 +100,7 @@ let song = "";
 let own = null;
 let asked = false;
 const buffers = new Map();
+const tunesAt = new Map();
 const last = new Map();
 const hums = new Map();
 
@@ -102,15 +122,16 @@ function turn(node, level) {
   if (node) node.gain.setTargetAtTime(level, audio.currentTime, 0.05);
 }
 
-async function load(name) {
+async function load(name, wait = 3000) {
   if (buffers.has(name)) return;
   buffers.set(name, null);
   try {
     const res = await fetch(`sounds/${name}.mp3`);
-    if (!res.ok) return;
+    if (!res.ok) throw new Error(name);
     buffers.set(name, await audio.decodeAudioData(await res.arrayBuffer()));
   } catch {
-    buffers.set(name, null);
+    buffers.delete(name);
+    setTimeout(load, wait, name, wait * 2);
   }
 }
 
@@ -121,7 +142,6 @@ export function initSound() {
   audio = new A();
   master = output(volume());
   tunes = output(tuned());
-  for (const list of Object.values(FILES)) for (const n of list) void load(n);
   const wake = () => {
     if (audio && audio.state === "suspended") audio.resume().catch(() => {});
     started = true;
@@ -135,6 +155,10 @@ export function initSound() {
       else turn(tunes, tuned());
     });
   }
+}
+
+export function loadEffects() {
+  if (audio) for (const list of Object.values(FILES)) for (const n of list) void load(n);
 }
 
 const awake = () => audio && started && audio.state === "running";
@@ -240,27 +264,54 @@ export function wbSound(name, volume = 1, rate = 1) {
   } catch {}
 }
 
-const fileOf = (id) => `sounds/music_${id}.mp3`;
+export async function oggOrCaf(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} ${res.status}`);
+  const bytes = await res.arrayBuffer();
+  return !audio || (await playsOgg(audio)) ? bytes : toCaf(bytes);
+}
+
+async function tuneAt(id) {
+  const url = `sounds/music_${id}.ogg`;
+  if (!audio || (await playsOgg(audio))) {
+    await window.wb.loadSound(url);
+    return url;
+  }
+  return URL.createObjectURL(new Blob([await oggOrCaf(url)], { type: "audio/x-caf" }));
+}
+
+function withTune(id, run, wait = 1000) {
+  if (!tunesAt.has(id)) tunesAt.set(id, tuneAt(id));
+  const at = tunesAt.get(id);
+  at.then(run, () => {
+    if (tunesAt.get(id) === at) tunesAt.delete(id);
+    setTimeout(() => {
+      if (song === id) withTune(id, run, Math.min(30000, wait * 2));
+    }, wait);
+  });
+}
 
 export function playMusic(id) {
-  const wb = window.wb;
+  const { wb } = window;
   if (id === song || !wb || typeof wb.playLoop !== "function") return;
   const was = song;
   song = id;
-  try {
-    if (MUSIC[was]) {
-      wb.playLoop(fileOf(was), { volume: 0, fade: FADE });
+  if (MUSIC[was]) {
+    withTune(was, (url) => {
+      if (song === was) return;
+      wb.playLoop(url, { volume: 0, fade: FADE });
       setTimeout(() => {
-        if (song !== was) wb.stopLoop(fileOf(was));
+        if (song !== was) wb.stopLoop(url);
       }, FADE + 100);
-    }
-    const m = MUSIC[id];
-    if (!m) return;
-    wb.playLoop(fileOf(id), { volume: 0, start: m.start, end: m.end, music: own ?? true });
-    wb.playLoop(fileOf(id), { volume: m.volume, fade: FADE });
-  } catch (e) {
-    console.error(e);
+    });
   }
+  const m = MUSIC[id];
+  if (!m) return;
+  withTune(id, (url) => {
+    if (song !== id) return;
+    wb.playLoop(url, { volume: 0, start: m.start, end: m.end, music: own ?? true });
+    wb.playLoop(url, { volume: m.volume, fade: FADE });
+  });
 }
 
 export const musicOn = () => asked || (own ?? window.wb.musicVolume) > 0;
@@ -271,8 +322,13 @@ export function setMusic(on) {
   if (asked) own = null;
   else own = on ? wb.musicVolume / wb.masterVolume || 1 : 0;
   turn(tunes, tuned());
-  const m = MUSIC[song];
-  if (m) wb.playLoop(fileOf(song), { volume: m.volume, fade: TURN, start: m.start, end: m.end, music: own ?? true });
+  const id = song;
+  const m = MUSIC[id];
+  if (m) {
+    withTune(id, (url) => {
+      if (song === id) wb.playLoop(url, { volume: m.volume, fade: TURN, start: m.start, end: m.end, music: own ?? true });
+    });
+  }
 }
 
 export function resumeMusic() {

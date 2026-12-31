@@ -1,5 +1,5 @@
 import { SONGS } from "./levels/songs.js";
-import { bus, effect, maker } from "./sound.js";
+import { bus, effect, maker, oggOrCaf } from "./sound.js";
 
 const LEVEL = 0.2;
 const LEAP = 0.06;
@@ -31,11 +31,7 @@ let lastWant = 0;
 let lastNow = 0;
 let steady = 0;
 
-async function bytes(id, part) {
-  const res = await fetch(`sounds/song_${id}_${part}.mp3`);
-  if (!res.ok) throw new Error(`${id} ${part} ${res.status}`);
-  return res.arrayBuffer();
-}
+const bytes = (id, part) => oggOrCaf(`sounds/song_${id}_${part}.ogg`);
 
 function decoder() {
   if (small) {
@@ -184,6 +180,7 @@ export function cutSong() {
 }
 
 export function stopSong(fade = 0.35) {
+  heard = false;
   const b = bus();
   if (!b) return cutSong();
   end(b.audio, fade);

@@ -5,7 +5,6 @@ import { flat, lab, noErrors, Pack, park, type Bot } from "./play.js";
 
 afterEach(noErrors);
 
-
 describe("deaths on other screens", () => {
   for (const [lag, jitter] of [[300, 40]] as const) {
     it(`a dog that runs into spikes dies on them on every screen at ${lag} ms`, () => {
@@ -39,6 +38,75 @@ describe("deaths on other screens", () => {
       for (const e of p.t.client(b.sid).world.entities) if (e.kind === "dog") assert.equal(e.fields.rs, 1);
     }
   });
+});
+
+describe("the things of the last try", () => {
+  it("do not stand in the way of the next one at 300 ms", () => {
+    const p = lab(3, flat("moved", 70).crate(30, 24, 3, 3, 1).L, { lag: 300, jitter: 60 });
+    const { world } = p.t.game;
+    for (const [i, x] of [40, 44, 48].entries()) world.set(p.bots[i].e, { x, y: 24 });
+    world.set(p.all("crate")[0], { x: 4 });
+    p.idle(1500);
+    const own = (b: Bot) => p.t.client(b.sid).world;
+    const before = p.bots.map((b) => own(b).stats.fixes);
+    const starts = p.level.spots.slice(0, 3).map((s) => s.x);
+    let off = 0;
+    world.set(p.bots[2].e, { x: 48, y: 60 });
+    p.frames.push(() => {
+      for (const b of p.bots.slice(0, 2)) if (b.me.fields.rs === 1) off = Math.max(off, Math.min(...starts.map((x) => Math.abs(x - b.me.x))));
+    });
+    p.idle(4000);
+    assert.equal(p.deaths, 1, p.last);
+    assert.ok(off < 0.05, `the old crate pushed a dog ${off.toFixed(2)} tiles`);
+    assert.deepEqual(p.bots.slice(0, 2).map((b, i) => own(b).stats.fixes - before[i]), [0, 0], "nobody was corrected");
+  });
+
+  it("cannot kill in the next one at 300 ms", () => {
+    for (const left of [15, 30, 45, 60]) {
+      const p = lab(2, flat("bomb", 70).bomb(30, 24, 4).L, { lag: 300, jitter: 60 });
+      const { world } = p.t.game;
+      const [a, b] = p.bots;
+      world.set(a.e, { x: 30, y: 24 });
+      world.set(b.e, { x: 45, y: 24 });
+      p.play(a.wait(() => p.all("bomb")[0].st === 1, 4000, "the fuse"));
+      const end = Number(p.all("bomb")[0].fu);
+      p.play(a.wait(() => world.tick >= end - left, 6000, "the fuse to burn"));
+      let dead = 0;
+      p.frames.push(() => {
+        if (a.me.fields.rs === 1 && a.me.fields.dd) dead++;
+      });
+      world.set(b.e, { x: 45, y: 60 });
+      p.idle(4000);
+      assert.equal(world.data?.run, 1, `${left} ticks before the blast`);
+      assert.equal(dead, 0, `${left} ticks before the blast`);
+    }
+  });
+});
+
+describe("a bomb that is handed over in the last moment", () => {
+  for (const lag of [300, 500]) {
+    it(`goes off with whoever has it, never with the one who passed it, at ${lag} ms`, () => {
+      let passed = 0;
+      let kept = 0;
+      for (let left = 28; left <= 84; left += 4) {
+        const p = lab(2, flat("late", 70).bomb(20, 24, 4).L, { lag, jitter: 40 });
+        const { world } = p.t.game;
+        const [a, b] = p.bots;
+        const bomb = p.all("bomb")[0];
+        world.set(a.e, { x: 20, y: 24, parent: null });
+        world.set(b.e, { x: 14, y: 24, parent: null });
+        p.play(a.wait(() => bomb.st === 1, 4000, "the fuse"));
+        p.play(a.wait(() => world.tick >= Number(bomb.fu) - left - Math.round(lag * 0.03), 6000, "the fuse to burn"));
+        b.move(1);
+        const end = Number(bomb.fu);
+        p.idle(((left + 60) * 1000) / 60);
+        if (Number(bomb.fu) > end) passed++;
+        else kept++;
+        assert.equal(p.deaths, Number(bomb.fu) > end ? 0 : 1, `${left} ticks before the blast: ${p.last}`);
+      }
+      assert.ok(passed > 2 && kept > 2, `${passed} passed and ${kept} kept`);
+    });
+  }
 });
 
 describe("a new level", () => {

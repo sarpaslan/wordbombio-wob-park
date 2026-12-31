@@ -5,22 +5,74 @@ const KEEP = 3;
 
 let atlas = null;
 let fontImg = null;
+let blank = null;
 const sheets = [];
+const shows = new Map();
 const cut = new Map();
 const layers = new Map();
 
-function image(src) {
+async function image(src) {
   const img = new Image();
+  img.fetchPriority = "high";
   img.src = `art/${src}`;
+  await img.decode();
   return img;
 }
 
+async function sure(get) {
+  for (let i = 0; ; i++) {
+    try {
+      return await get();
+    } catch {
+      await new Promise((ok) => setTimeout(ok, Math.min(5000, 300 * 2 ** i)));
+    }
+  }
+}
+
 export async function loadArt() {
-  const res = await fetch("art/atlas.json");
-  atlas = await res.json();
-  for (const s of atlas.sheets) sheets.push(image(s));
-  fontImg = image(atlas.font.file);
-  await Promise.all([...sheets, fontImg].map((img) => img.decode()));
+  const read = () => fetch("art/atlas.json").then((r) => r.json());
+  atlas = await (window.atlas || read()).catch(() => sure(read));
+  const later = new Set(Object.values(atlas.shows || {}).flat());
+  blank = canvas(1, 1);
+  const letters = sure(() => image(atlas.font.file));
+  await Promise.all(atlas.sheets.map(async (s, i) => (sheets[i] = later.has(i) ? null : await sure(() => image(s)))));
+  fontImg = await letters;
+}
+
+export function showArt(id) {
+  let s = shows.get(id);
+  if (s) return s;
+  s = { ready: false, done: null };
+  shows.set(id, s);
+  s.done = Promise.all(
+    sheetsOf(id).map(async (i) => {
+      const img = await image(atlas.sheets[i]);
+      if (shows.get(id) === s) sheets[i] = img;
+    }),
+  ).then(
+    () => (s.ready = true),
+    () => {
+      if (shows.get(id) === s) shows.delete(id);
+      return false;
+    },
+  );
+  return s;
+}
+
+const sheetsOf = (id) => (atlas.shows && atlas.shows[id]) || [];
+
+export function dropArt(...keep) {
+  const held = new Set(keep.flatMap(sheetsOf));
+  for (const id of shows.keys()) {
+    if (keep.includes(id)) continue;
+    shows.delete(id);
+    const mine = sheetsOf(id).filter((i) => !held.has(i));
+    for (const i of mine) sheets[i] = null;
+    for (const key of cut.keys()) {
+      const r = atlas.sprites[key.split("|")[0]];
+      if (r && mine.includes(r[0])) cut.delete(key);
+    }
+  }
 }
 
 export function canvas(w, h) {
@@ -39,6 +91,7 @@ export function sprite(key) {
   let c = cut.get(key);
   if (c) return c;
   const r = atlas && atlas.sprites[key];
+  if (r && !sheets[r[0]]) return blank;
   if (!r) {
     c = canvas(1, 1);
   } else {
@@ -60,6 +113,7 @@ export function tinted(key, color) {
   let c = cut.get(name);
   if (c) return c;
   const src = sprite(key);
+  if (src === blank) return src;
   c = canvas(src.width, src.height);
   const g = c.getContext("2d");
   g.drawImage(src, 0, 0);
@@ -82,9 +136,8 @@ export function levelImage(index, players) {
   layer = { img: null, failed: false };
   layers.set(key, layer);
   const [y, w, h] = spec.at[at];
-  const img = image(spec.file);
-  img.decode().then(
-    () => {
+  image(spec.file).then(
+    (img) => {
       const cuts = [];
       for (let x = 0; x < w; x += CUT) {
         const c = canvas(Math.min(CUT, w - x), h);
