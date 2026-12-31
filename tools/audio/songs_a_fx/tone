@@ -1,0 +1,52 @@
+desc:songs_a tone
+slider1:30<10,1500,1>High pass (Hz)
+slider2:200<40,2000,1>Low shelf (Hz)
+slider3:0<-18,18,0.1>Low shelf (dB)
+slider4:800<80,12000,1>Peak (Hz)
+slider5:0<-18,18,0.1>Peak (dB)
+slider6:1<0.2,8,0.01>Peak Q
+slider7:6000<1000,16000,1>High shelf (Hz)
+slider8:0<-18,18,0.1>High shelf (dB)
+slider9:20000<500,20000,1>Low pass (Hz)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+function set(b0_ b1_ b2_ a0_ a1_ a2_)
+instance(b0 b1 b2 a1 a2)
+(
+  b0 = b0_ / a0_; b1 = b1_ / a0_; b2 = b2_ / a0_; a1 = a1_ / a0_; a2 = a2_ / a0_;
+);
+function prep(f q)
+(
+  w = 2 * $pi * min(f, srate * 0.45) / srate; cw = cos(w); al = sin(w) / (2 * q);
+);
+function hp(f) ( prep(f, 0.707); this.set((1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + al, -2 * cw, 1 - al); );
+function lp(f) ( prep(f, 0.707); this.set((1 - cw) / 2, 1 - cw, (1 - cw) / 2, 1 + al, -2 * cw, 1 - al); );
+function pk(f d q) ( prep(f, q); a = 10 ^ (d / 40); this.set(1 + al * a, -2 * cw, 1 - al * a, 1 + al / a, -2 * cw, 1 - al / a); );
+function ls(f d) ( prep(f, 0.707); a = 10 ^ (d / 40); s = 2 * sqrt(a) * al;
+  this.set(a * (a + 1 - (a - 1) * cw + s), 2 * a * (a - 1 - (a + 1) * cw), a * (a + 1 - (a - 1) * cw - s), a + 1 + (a - 1) * cw + s, -2 * (a - 1 + (a + 1) * cw), a + 1 + (a - 1) * cw - s); );
+function hs(f d) ( prep(f, 0.707); a = 10 ^ (d / 40); s = 2 * sqrt(a) * al;
+  this.set(a * (a + 1 + (a - 1) * cw + s), -2 * a * (a - 1 + (a + 1) * cw), a * (a + 1 + (a - 1) * cw - s), a + 1 - (a - 1) * cw + s, 2 * (a - 1 - (a + 1) * cw), a + 1 - (a - 1) * cw - s); );
+function run(x)
+instance(b0 b1 b2 a1 a2 z1 z2)
+local(y)
+(
+  y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; y;
+);
+
+@slider
+h0.hp(slider1); h1.hp(slider1);
+s0.ls(slider2, slider3); s1.ls(slider2, slider3);
+p0.pk(slider4, slider5, slider6); p1.pk(slider4, slider5, slider6);
+t0.hs(slider7, slider8); t1.hs(slider7, slider8);
+l0.lp(slider9); l1.lp(slider9);
+cut = slider9 < 19900;
+
+@sample
+spl0 = t0.run(p0.run(s0.run(h0.run(spl0))));
+spl1 = t1.run(p1.run(s1.run(h1.run(spl1))));
+cut ? ( spl0 = l0.run(spl0); spl1 = l1.run(spl1); );

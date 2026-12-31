@@ -1,0 +1,144 @@
+<REAPER_PROJECT 0.1 "7.0/win64" 0
+  SAMPLERATE 48000 1 0
+  PANLAW 1
+  PANMODE 3
+  RENDER_FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\render"
+  RENDER_PATTERN swish
+  RENDER_FMT 0 1 48000
+  RENDER_1X 0
+  RENDER_RANGE 0 0.000000 0.320000 0 0
+  RENDER_RESAMPLE 3 0 1
+  RENDER_ADDTOPROJ 0
+  RENDER_STEMS 0
+  RENDER_DITHER 0
+  <RENDER_CFG
+    ZXZhdxgAAA==
+  >
+  MASTER_NCH 2 2
+  MASTER_VOLUME 1.000000 0 -1 -1 1
+  <MASTERFXLIST
+    SHOW 0
+    LASTSEL 0
+    DOCKED 0
+    BYPASS 0 0 0
+    <JS utility/volume ""
+      19.3 24 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+    BYPASS 0 0 0
+    <JS sstillwell/hpflpf ""
+      500 3200 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+    BYPASS 0 0 0
+    <JS sstillwell/1175 ""
+      -6 5 0 60 25 100 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+    BYPASS 0 0 0
+    <JS loser/masterLimiter ""
+      -1.5 100 100 0 40 -1.5 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+  >
+  <TRACK
+    NAME "bamboo"
+    VOLPAN 1.000000 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        800 2600 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.320000
+      LOOP 0
+      FADEIN 0 0.050000 0 0 0 0 0
+      FADEOUT 1 0.240000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.000000 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.90000000 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\fs855844_b18213c7f7d1.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "air"
+    VOLPAN 0.630957 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        900 3000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.020000
+      LENGTH 0.300000
+      LOOP 0
+      FADEIN 0 0.050000 0 0 0 0 0
+      FADEOUT 1 0.220000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.000000 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.90000000 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\fs427823_67f4a08e86ba.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "tick"
+    VOLPAN 0.707946 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        350 3000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.020000
+      LENGTH 0.043750
+      LOOP 0
+      FADEIN 0 0.000500 0 0 0 0 0
+      FADEOUT 1 0.040000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.000000 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.60000000 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\fs732813_946fa7d7da83.wav"
+      >
+    >
+  >
+>

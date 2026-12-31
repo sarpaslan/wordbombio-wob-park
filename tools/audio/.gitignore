@@ -1,0 +1,9 @@
+work/
+*.rpp-bak
+*.RPP-bak
+*.rpp-undo
+*.RPP-undo
+*.reapeaks
+Backups/
+__pycache__/
+preview/

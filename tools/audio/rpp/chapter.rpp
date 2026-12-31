@@ -1,0 +1,980 @@
+<REAPER_PROJECT 0.1 "7.0/win64" 0
+  SAMPLERATE 48000 1 0
+  PANLAW 1
+  PANMODE 3
+  RENDER_FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\render"
+  RENDER_PATTERN chapter
+  RENDER_FMT 0 1 48000
+  RENDER_1X 0
+  RENDER_RANGE 0 0.000000 3.900000 0 0
+  RENDER_RESAMPLE 3 0 1
+  RENDER_ADDTOPROJ 0
+  RENDER_STEMS 0
+  RENDER_DITHER 0
+  <RENDER_CFG
+    ZXZhdxgAAA==
+  >
+  MASTER_NCH 2 2
+  MASTER_VOLUME 1.000000 0 -1 -1 1
+  <MASTERFXLIST
+    SHOW 0
+    LASTSEL 0
+    DOCKED 0
+    BYPASS 0 0 0
+    <JS utility/volume ""
+      5 24 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+    BYPASS 0 0 0
+    <JS loser/masterLimiter ""
+      -1.5 100 100 0 120 -1.5 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+  >
+  <TRACK
+    NAME "marimba"
+    VOLPAN 1.000000 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        100 12000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.234000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 8.044517 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.12246205 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_F3_med_01_4131d072633f.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.114000
+      LENGTH 0.234000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 11.376273 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99711605 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_C4_med_01_03e25634999c.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.228000
+      LENGTH 0.234000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 9.693933 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.84143088 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_G4_med_01_92d24464d24e.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.342000
+      LENGTH 0.348000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 9.693933 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00063559 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_G4_med_01_89aa5776226a.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.570000
+      LENGTH 0.234000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 16.143586 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.88930488 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_B4_med_01_c7e62e171447.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.684000
+      LENGTH 0.348000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 9.693933 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00063559 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_G4_med_01_89aa5776226a.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.912000
+      LENGTH 0.234000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 9.693933 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.89146496 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_G4_med_01_b4dd54ecdfd7.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.026000
+      LENGTH 0.234000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 9.693933 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.12317547 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_G4_med_01_04a7304563c9.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.140000
+      LENGTH 0.348000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 16.143586 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.05756769 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_B4_med_01_0520146670f2.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.368000
+      LENGTH 0.348000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 16.143586 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.18707959 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_B4_med_01_8151b5d5b48d.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.596000
+      LENGTH 0.348000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.120000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 16.143586 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99821097 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_B4_med_01_5bdb60d351d1.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.076000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.700000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 3.797519 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.05842326 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_B4_loud_01_d6bfbd6067d3.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.076000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.700000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 30.549211 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.94316581 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_F5_med_01_e36fcd2d75dc.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.076000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.700000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 5.451299 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00063559 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_G4_med_01_fd344e3cc16d.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.076000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.700000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 5.701643 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99711605 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_C4_med_01_0ce78f6a7fa3.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "glock"
+    VOLPAN 0.199526 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        500 12000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.214000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.906733 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.01390091 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G4_01_0dd377387c29.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.114000
+      LENGTH 0.214000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 17.298164 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99200319 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_C5_02_d35ba79b2a4c.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.228000
+      LENGTH 0.214000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.520907 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.83499145 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G5_01_aad15840092b.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.342000
+      LENGTH 0.328000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.520907 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99297778 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G5_01_23ac37aac9c8.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.570000
+      LENGTH 0.214000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.520907 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.11457987 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G5_01_ecec71572208.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.684000
+      LENGTH 0.328000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.520907 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99297778 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G5_01_23ac37aac9c8.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.912000
+      LENGTH 0.214000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.520907 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.88464263 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G5_01_6524f2f1cd54.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.026000
+      LENGTH 0.214000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.520907 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.11457987 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G5_01_ecec71572208.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.140000
+      LENGTH 0.328000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 20.021656 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.98954233 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_C6_01_024ba4d73d43.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.368000
+      LENGTH 0.328000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 20.021656 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.11072371 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_C6_01_69ad5c74e4bc.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.596000
+      LENGTH 0.328000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.100000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 20.021656 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.93400359 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_C6_01_911381d6e63d.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.076000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 15.488166 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99527469 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_medium_C6_01_82b202dd9476.wav"
+      >
+    >
+    <ITEM
+      POSITION 2.024000
+      LENGTH 1.876000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 25.089962 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.82678455 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G6_01_f3e61940861b.wav"
+      >
+    >
+    <ITEM
+      POSITION 2.224000
+      LENGTH 1.676000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.929665 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.98321807 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G6_01_99220d2951a2.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "pizz"
+    VOLPAN 0.446684 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        150 10000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.800000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 10.209395 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00713006 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_E4_p_RR1_e054ed3bb81c.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.012000
+      LENGTH 0.788000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 4.420791 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00841070 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_G4_p_RR1_686e77d36394.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.024000
+      LENGTH 0.776000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 7.691304 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.01425237 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_C5_p_RR1_08eb326cfda4.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.912000
+      LENGTH 0.800000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 10.209395 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.06701713 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_E4_p_RR1_92ca91089fb3.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.924000
+      LENGTH 0.788000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 32.658783 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00127158 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_A4_p_RR1_6375776d87de.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.936000
+      LENGTH 0.742678
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 7.568329 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.01080170 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_C5_p_RR2_a228f20896df.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.368000
+      LENGTH 0.800000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 4.305266 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00916821 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_G4_p_RR2_c41e92892139.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.380000
+      LENGTH 0.788000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 7.691304 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.95732675 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_C5_p_RR1_b66257607d7d.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.392000
+      LENGTH 0.727650
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 7.691304 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.13845979 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_C5_p_RR1_92408969dca2.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 0.816759
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 7.691304 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.01425237 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_C5_p_RR1_92408969dca2.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.836000
+      LENGTH 1.688000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.345860 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99654026 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_E5_f_RR1_349af2f2fdee.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.848000
+      LENGTH 0.903605
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.300000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 4.385307 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00486382 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LLVln_Pizz_G5_p_RR1_f3aa82829491.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "cello"
+    VOLPAN 0.707946 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        40 5000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.856000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.400000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 2.992265 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.06455464 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\pizzT_B1_v1_RR1_451a3ccfa366.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.456000
+      LENGTH 0.856000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.400000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 2.165210 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00132941 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\pizzT_G1_v1_RR1_007f3df8191b.wav"
+      >
+    >
+    <ITEM
+      POSITION 0.912000
+      LENGTH 0.856000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.400000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 6.854882 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.05500512 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\pizzT_E1_v1_RR1_6f67438b3361.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.368000
+      LENGTH 0.856000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.400000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.627421 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.01243784 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\pizzT_G1_v1_RR2_ac4331f1ef9c.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 1.940000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 0.927897 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.99349412 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\pizzT_C1_v2_RR1_510a77cbbec8.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "harp"
+    VOLPAN 0.501187 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        80 12000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 1.704000
+      LENGTH 2.196000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 2.877398 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.06769531 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_B3_mf_ed46f43fd6de.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.739000
+      LENGTH 2.161000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.912053 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.94441967 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_F4_mf_d98fd4213e1f.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.774000
+      LENGTH 2.126000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 2.679168 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.89574915 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_A4_mf_3a37a565586b.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.809000
+      LENGTH 2.091000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 2.975089 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00585104 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_C5_mf_7bc5780a09a7.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.844000
+      LENGTH 2.056000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 2.030019 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00643221 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_E5_mf_33ab731d6848.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.879000
+      LENGTH 2.021000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 6.137620 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00323992 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_G5_mf_0939decf6fb6.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.914000
+      LENGTH 1.986000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.800000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 4.008667 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.06375556 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\KSHarp_B5_mf_497da2ffcdef.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "flute"
+    VOLPAN 0.501187 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        200 9000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.076000
+      LOOP 0
+      FADEIN 0 0.060000 0 0 0 0 0
+      FADEOUT 1 0.700000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 0.885116 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00086681 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\LDFlute_susvib_C5_v1_1_3de1d0e86ea5.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "triangle"
+    VOLPAN 0.501187 0 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        1000 12000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 1.824000
+      LENGTH 2.000000
+      LOOP 0
+      FADEIN 0 0.001000 0 0 0 0 0
+      FADEOUT 1 1.000000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.000000 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.00000000 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Triangle3-Hit_v1_rr1_Sum-PB_ea07d1747174.wav"
+      >
+    >
+  >
+>

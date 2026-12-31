@@ -1,0 +1,170 @@
+<REAPER_PROJECT 0.1 "7.0/win64" 0
+  SAMPLERATE 48000 1 0
+  PANLAW 1
+  PANMODE 3
+  RENDER_FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\render"
+  RENDER_PATTERN bone
+  RENDER_FMT 0 1 48000
+  RENDER_1X 0
+  RENDER_RANGE 0 0.000000 0.248000 0 0
+  RENDER_RESAMPLE 3 0 1
+  RENDER_ADDTOPROJ 0
+  RENDER_STEMS 0
+  RENDER_DITHER 0
+  <RENDER_CFG
+    ZXZhdxgAAA==
+  >
+  MASTER_NCH 2 2
+  MASTER_VOLUME 1.000000 0 -1 -1 1
+  <MASTERFXLIST
+    SHOW 0
+    LASTSEL 0
+    DOCKED 0
+    BYPASS 0 0 0
+    <JS utility/volume ""
+      10.1 24 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+    BYPASS 0 0 0
+    <JS sstillwell/1175 ""
+      -6 5 0 60 25 100 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+    BYPASS 0 0 0
+    <JS loser/masterLimiter ""
+      -1.5 100 100 0 40 -1.5 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    >
+    FLOATPOS 0 0 0 0
+    WAK 0 0
+  >
+  <TRACK
+    NAME "clack"
+    VOLPAN 0.501187 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        600 7000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.040000
+      LOOP 0
+      FADEIN 0 0.000500 0 0 0 0 0
+      FADEOUT 1 0.030000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 1.000000 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 1.25000000 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\fs717371_c229f7e7f4a9.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "marimba"
+    VOLPAN 1.258925 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        300 9000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.000000
+      LENGTH 0.210000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.160000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 3.797519 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.89002432 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Marimba_hit_Outrigger_B4_loud_01_be19e95bc10c.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "xylophone"
+    VOLPAN 1.000000 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        400 9000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.048000
+      LENGTH 0.200000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.150000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 4.671970 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.83123790 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\Xylo_Soft_G5_pp_01_far_e01286b7f353.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "glock"
+    VOLPAN 0.223872 0.000 -1 -1 1
+    NCHAN 2
+    MAINSEND 1 0
+    <FXCHAIN
+      SHOW 0
+      LASTSEL 0
+      DOCKED 0
+      BYPASS 0 0 0
+      <JS sstillwell/hpflpf ""
+        800 10000 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+      >
+      FLOATPOS 0 0 0 0
+      WAK 0 0
+    >
+    <ITEM
+      POSITION 0.048000
+      LENGTH 0.200000
+      LOOP 0
+      FADEIN 0 0.002000 0 0 0 0 0
+      FADEOUT 1 0.140000 0 1 0 0 0
+      MUTE 0 0
+      VOLPAN 19.929665 0 1 -1
+      SOFFS 0.000000
+      PLAYRATE 0.82678455 0 0 -1 0 0.0025
+      CHANMODE 0
+      <SOURCE WAVE
+        FILE "D:\projects\wordbombio-gamemodes\wob-park\tools\audio\work\src\glock_soft_G6_01_ea84c75542dc.wav"
+      >
+    >
+  >
+>

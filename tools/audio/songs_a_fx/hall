@@ -1,0 +1,67 @@
+desc:songs_a hall
+slider1:2<0.2,8,0.01>Decay (s)
+slider2:18<0,120,1>Predelay (ms)
+slider3:5500<800,16000,10>Damping (Hz)
+slider4:180<20,1000,10>Low cut (Hz)
+slider5:1<0.4,2,0.01>Size
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+ext_tail_size = -1;
+n = 8;
+len0 = 1000; fil = 1020; posi = 1040; outv = 1060; g = 1080; low = 1100; aplen = 1120; appos = 1140;
+base = 65536;
+span = 16384;
+apb = base + span * 8;
+prb = apb + span * 8;
+memset(base, 0, span * 20);
+memset(1000, 0, 200);
+
+@slider
+sc = srate / 48000 * slider5;
+len0[0] = floor(1553 * sc); len0[1] = floor(1867 * sc); len0[2] = floor(2203 * sc); len0[3] = floor(2539 * sc);
+len0[4] = floor(2887 * sc); len0[5] = floor(3259 * sc); len0[6] = floor(3637 * sc); len0[7] = floor(4099 * sc);
+aplen[0] = floor(142 * sc); aplen[1] = floor(379 * sc); aplen[2] = floor(107 * sc); aplen[3] = floor(277 * sc);
+aplen[4] = floor(157 * sc); aplen[5] = floor(397 * sc); aplen[6] = floor(113 * sc); aplen[7] = floor(293 * sc);
+i = 0;
+loop(n, g[i] = 10 ^ (-3 * len0[i] / srate / slider1); i += 1;);
+dk = exp(-2 * $pi * slider3 / srate);
+hk = exp(-2 * $pi * slider4 / srate);
+pre = floor(slider2 * 0.001 * srate);
+
+@sample
+prb[pp * 2] = spl0; prb[pp * 2 + 1] = spl1;
+rp = pp - pre; rp < 0 ? rp += 8192;
+il = prb[rp * 2]; ir = prb[rp * 2 + 1];
+pp += 1; pp >= 8192 ? pp = 0;
+hl = il + (hl - il) * hk; il -= hl;
+hr = ir + (hr - ir) * hk; ir -= hr;
+j = 0;
+loop(4,
+  b = apb + span * j; q = appos[j]; d = b[q]; v = il + d * 0.6; b[q] = v; il = d - v * 0.6; q += 1; q >= aplen[j] ? q = 0; appos[j] = q;
+  k = j + 4;
+  b = apb + span * k; q = appos[k]; d = b[q]; v = ir + d * 0.6; b[q] = v; ir = d - v * 0.6; q += 1; q >= aplen[k] ? q = 0; appos[k] = q;
+  j += 1;
+);
+i = 0; sum = 0;
+loop(n,
+  b = base + span * i;
+  d = b[posi[i]] * g[i];
+  f = d + (fil[i] - d) * dk; fil[i] = f;
+  outv[i] = f; sum += f;
+  i += 1;
+);
+sum *= 0.25;
+i = 0;
+loop(n,
+  b = base + span * i;
+  b[posi[i]] = outv[i] - sum + (i & 1 ? ir : il) * (i & 2 ? -0.35 : 0.35);
+  q = posi[i] + 1; q >= len0[i] ? q = 0; posi[i] = q;
+  i += 1;
+);
+spl0 = (outv[0] - outv[2] + outv[4] - outv[6] + 0.35 * (outv[1] - outv[5])) * 0.7;
+spl1 = (outv[1] - outv[3] + outv[5] - outv[7] + 0.35 * (outv[2] - outv[4])) * 0.7;

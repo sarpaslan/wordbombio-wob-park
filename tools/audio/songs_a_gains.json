@@ -1,0 +1,14 @@
+{
+ "music_meadow": {
+  "gain": 3.05,
+  "ceiling": -1.5
+ },
+ "music_pier": {
+  "gain": 1.7,
+  "ceiling": -1.5
+ },
+ "music_peaks": {
+  "gain": 1.3,
+  "ceiling": -1.5
+ }
+}

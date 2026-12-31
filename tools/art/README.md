@@ -1,0 +1,1 @@
+`node bake.cjs game` bakes the Wob Park pixel art into the game repo's `client/art`: the .webp sheets, one image per level and atlas.json. `node bake.cjs <game folder> <output folder> [show]` bakes somewhere else, for trying things out. Without arguments it does nothing. Sprite keys, sizes and anchors are in `KEYS.md`.

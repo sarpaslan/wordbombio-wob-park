@@ -1,0 +1,27 @@
+desc:songs_a glue
+slider1:-18<-60,0,0.1>Threshold (dB)
+slider2:1.6<1,8,0.1>Ratio
+slider3:25<0.1,200,0.1>Attack (ms)
+slider4:240<10,2000,1>Release (ms)
+slider5:6<0,24,0.1>Knee (dB)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@slider
+at = exp(-1 / (slider3 * 0.001 * srate));
+re = exp(-1 / (slider4 * 0.001 * srate));
+rk = exp(-1 / (0.01 * srate));
+
+@sample
+p = max(spl0 * spl0, spl1 * spl1);
+r = p + (r - p) * rk;
+lv = 4.342944819 * log(r + 0.000000000001);
+o = lv - slider1;
+c = o <= -slider5 / 2 ? 0 : o >= slider5 / 2 ? o : (o + slider5 / 2) ^ 2 / (2 * slider5);
+t = -c * (1 - 1 / slider2);
+e = t < e ? t + (e - t) * at : t + (e - t) * re;
+m = 10 ^ (e / 20);
+spl0 *= m; spl1 *= m;

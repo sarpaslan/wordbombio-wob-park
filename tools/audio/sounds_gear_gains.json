@@ -1,0 +1,114 @@
+{
+ "bone": {
+  "gain_db": 10.3,
+  "ceiling": -1.5,
+  "sig": "9c9c8bb6e92774f2",
+  "clean_gain": 6.0,
+  "trimmed_ms": 0.0,
+  "peak_capped": false
+ },
+ "burner": {
+  "gain_db": 1.8,
+  "ceiling": -1.5,
+  "sig": "dd55b91255398703",
+  "trimmed_ms": 0.0,
+  "clean_gain": 2.2,
+  "peak_capped": false
+ },
+ "gold": {
+  "gain_db": 4.5,
+  "ceiling": -1.5,
+  "sig": "3007ddf181ec3f6f",
+  "trimmed_ms": 0.0,
+  "clean_gain": 5.6,
+  "peak_capped": false
+ },
+ "grow": {
+  "gain_db": 14.1,
+  "ceiling": -1.5,
+  "sig": "f5107c8a0f39d69f",
+  "clean_gain": 14.1,
+  "trimmed_ms": 0.0,
+  "peak_capped": false
+ },
+ "hic": {
+  "gain_db": 8.1,
+  "ceiling": -1.5,
+  "sig": "346746019a3c64eb",
+  "clean_gain": 12.9,
+  "trimmed_ms": 0.0,
+  "peak_capped": false
+ },
+ "load": {
+  "gain_db": 8.4,
+  "ceiling": -1.5,
+  "sig": "93fee9a95729a580",
+  "trimmed_ms": 0.0,
+  "clean_gain": 2.4,
+  "peak_capped": true
+ },
+ "shoot": {
+  "gain_db": 2.6,
+  "ceiling": -1.5,
+  "sig": "9a4191e803f68f2c",
+  "clean_gain": -3.4,
+  "trimmed_ms": 0.0,
+  "peak_capped": true
+ },
+ "shrink": {
+  "gain_db": 15.0,
+  "ceiling": -1.5,
+  "sig": "3f2644650649dc9b",
+  "clean_gain": 15.2,
+  "trimmed_ms": 0.0,
+  "peak_capped": false
+ },
+ "stare": {
+  "gain_db": 4.8,
+  "ceiling": -1.5,
+  "sig": "19369e03b91ac44e",
+  "clean_gain": -1.2,
+  "trimmed_ms": 2.4,
+  "peak_capped": true
+ },
+ "stone": {
+  "gain_db": -1.1,
+  "ceiling": -1.5,
+  "sig": "d41119f4b2eb99ba",
+  "clean_gain": -7.1,
+  "trimmed_ms": 0.0,
+  "peak_capped": true
+ },
+ "swish": {
+  "gain_db": 19.5,
+  "ceiling": -1.5,
+  "sig": "339e620d9c0df2b6",
+  "trimmed_ms": 1.1,
+  "clean_gain": 15.7,
+  "peak_capped": false
+ },
+ "trip": {
+  "gain_db": 8.5,
+  "ceiling": -1.5,
+  "sig": "68ed608c7a81d42e",
+  "trimmed_ms": 0.0,
+  "clean_gain": 2.5,
+  "peak_capped": true
+ },
+ "turn": {
+  "gain_db": 13.7,
+  "ceiling": -1.5,
+  "sig": "6a847c6a15b50cbc",
+  "clean_gain": 7.7,
+  "trimmed_ms": 3.1,
+  "peak_capped": true
+ },
+ "vine": {
+  "gain_db": 10.7,
+  "ceiling": -1.5,
+  "sig": "28d55861634cdffc",
+  "trimmed_ms": 0.0,
+  "clean_gain": 4.7,
+  "peak_capped": true
+ }
+}

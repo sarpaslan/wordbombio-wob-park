@@ -1,0 +1,116 @@
+desc:Wob Convolution Hall
+slider1:1<1,16,1>Response
+slider2:0<-60,20,0.1>Gain dB
+filename:0,ir1.wav
+filename:1,ir2.wav
+filename:2,ir3.wav
+filename:3,ir4.wav
+filename:4,ir5.wav
+filename:5,ir6.wav
+filename:6,ir7.wav
+filename:7,ir8.wav
+filename:8,ir9.wav
+filename:9,ir10.wav
+filename:10,ir11.wav
+filename:11,ir12.wav
+filename:12,ir13.wav
+filename:13,ir14.wav
+filename:14,ir15.wav
+filename:15,ir16.wav
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+options:maxmem=16000000
+
+@init
+ext_noinit = 1;
+N = 8192;
+HALF = N / 2;
+WIDE = N * 2;
+MAXP = 64;
+H = 0;
+X = H + MAXP * WIDE;
+SUM = X + MAXP * WIDE;
+TMP = SUM + WIDE;
+FEED = TMP + WIDE;
+OUT = FEED + WIDE;
+END = OUT + WIDE;
+memset(0, 0, END);
+parts = 0;
+known = -1;
+pos = 0;
+now = 0;
+pdc_delay = HALF;
+pdc_bot_ch = 0;
+pdc_top_ch = 2;
+
+function take(which) local(f, count, ch, sr, p, i, b, l, r) (
+  f = file_open(which);
+  parts = 0;
+  f >= 0 ? (
+    file_riff(f, ch, sr);
+    count = ch > 0 ? file_avail(f) / ch : 0;
+    parts = min(MAXP, ceil(count / HALF));
+    p = 0;
+    loop(parts,
+      b = H + p * WIDE;
+      memset(b, 0, WIDE);
+      i = 0;
+      loop(HALF,
+        file_avail(f) > 0 ? (
+          file_var(f, l);
+          file_var(f, r);
+          b[i * 2] = l / N;
+          b[i * 2 + 1] = r / N;
+        );
+        i += 1;
+      );
+      fft(b, N);
+      p += 1;
+    );
+    file_close(f);
+  );
+);
+
+@slider
+slider1 != known ? (
+  known = slider1;
+  take(slider1 - 1);
+);
+amp = 10 ^ (slider2 / 20);
+
+@block
+pdc_delay = HALF;
+
+@sample
+FEED[(pos + HALF) * 2] = (spl0 + spl1) * 0.5;
+FEED[(pos + HALF) * 2 + 1] = 0;
+spl0 = OUT[pos * 2] * amp;
+spl1 = OUT[pos * 2 + 1] * amp;
+pos += 1;
+pos >= HALF ? (
+  pos = 0;
+  b = X + now * WIDE;
+  memcpy(b, FEED, WIDE);
+  memcpy(FEED, FEED + HALF * 2, HALF * 2);
+  fft(b, N);
+  memset(SUM, 0, WIDE);
+  p = 0;
+  loop(parts,
+    q = now - p;
+    q < 0 ? q += MAXP;
+    memcpy(TMP, X + q * WIDE, WIDE);
+    convolve_c(TMP, H + p * WIDE, N);
+    i = 0;
+    loop(WIDE,
+      SUM[i] += TMP[i];
+      i += 1;
+    );
+    p += 1;
+  );
+  ifft(SUM, N);
+  memcpy(OUT, SUM + HALF * 2, HALF * 2);
+  now += 1;
+  now >= MAXP ? now = 0;
+);

@@ -1,0 +1,74 @@
+{
+ "bubble": {
+  "gain_db": 3.5,
+  "ceiling": -1.5,
+  "sig": "57e4b9c145450e42",
+  "clean_gain": 2.0,
+  "trimmed_ms": 0.0,
+  "peak_capped": false
+ },
+ "burst": {
+  "gain_db": -0.0,
+  "ceiling": -3.4,
+  "sig": "d259c753a5a9cce2",
+  "trimmed_ms": 0.0,
+  "clean_gain": -4.8,
+  "peak_capped": false
+ },
+ "burst_rock": {
+  "gain_db": 0.3,
+  "ceiling": -1.5,
+  "sig": "f6f02aa1c7b09da0",
+  "trimmed_ms": 0.0,
+  "clean_gain": -5.7,
+  "peak_capped": true
+ },
+ "chip": {
+  "gain_db": 6.0,
+  "ceiling": -2.3,
+  "sig": "fcd6725e79e6242e",
+  "clean_gain": 0.0,
+  "trimmed_ms": 0.0,
+  "peak_capped": true
+ },
+ "drum": {
+  "gain_db": 16.7,
+  "ceiling": -1.5,
+  "sig": "b2959b9dcebca7c3",
+  "trimmed_ms": 0.0,
+  "clean_gain": 10.7,
+  "peak_capped": true
+ },
+ "freeze": {
+  "gain_db": 15.3,
+  "ceiling": -1.5,
+  "sig": "2ec0b5cf76c2d4f5",
+  "trimmed_ms": 8.3,
+  "clean_gain": 10.8,
+  "peak_capped": false
+ },
+ "pop": {
+  "gain_db": 6.6,
+  "ceiling": -1.5,
+  "sig": "866dc242019b9f05",
+  "clean_gain": 0.6,
+  "trimmed_ms": 0.0,
+  "peak_capped": true
+ },
+ "shove": {
+  "gain_db": 7.7,
+  "ceiling": -1.5,
+  "sig": "25e9b1207ea69f18",
+  "clean_gain": 1.7,
+  "trimmed_ms": 0.0,
+  "peak_capped": true
+ },
+ "thaw": {
+  "gain_db": 5.1,
+  "ceiling": -1.5,
+  "sig": "68c0a1c834ac3170",
+  "clean_gain": 3.9,
+  "trimmed_ms": 33.6,
+  "peak_capped": false
+ }
+}

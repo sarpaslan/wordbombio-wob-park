@@ -1,0 +1,90 @@
+desc:Wob Hall
+slider1:2.2<0.2,9,0.01>Decay
+slider2:5200<800,16000,1>Damp Hz
+slider3:22<0,120,1>Predelay ms
+slider4:220<20,900,1>Low cut Hz
+slider5:0<-40,20,0.1>Gain dB
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+ext_noinit = 1;
+SZ = 16384;
+MASK = SZ - 1;
+LN = 0;
+AP = 8 * SZ;
+PD = 16 * SZ;
+LEN = 18 * SZ;
+G = LEN + 16;
+LP = G + 16;
+APL = LP + 16;
+OUTV = APL + 16;
+freembuf(OUTV + 32);
+memset(0, 0, OUTV + 32);
+k = srate / 48000;
+LEN[0] = floor(1699 * k); LEN[1] = floor(1949 * k); LEN[2] = floor(2273 * k); LEN[3] = floor(2621 * k);
+LEN[4] = floor(2999 * k); LEN[5] = floor(3407 * k); LEN[6] = floor(3823 * k); LEN[7] = floor(4337 * k);
+APL[0] = floor(211 * k); APL[1] = floor(353 * k); APL[2] = floor(557 * k); APL[3] = floor(811 * k);
+APL[4] = floor(229 * k); APL[5] = floor(379 * k); APL[6] = floor(523 * k); APL[7] = floor(857 * k);
+pos = 0;
+ph = 0;
+hl = hr = 0;
+
+@slider
+i = 0;
+loop(8, G[i] = 10 ^ (-3 * LEN[i] / (srate * slider1)); i += 1;);
+dampc = exp(-2 * $pi * slider2 / srate);
+cutc = exp(-2 * $pi * slider4 / srate);
+pre = floor(slider3 * srate / 1000);
+amp = 10 ^ (slider5 / 20);
+
+@sample
+hl = spl0 * (1 - cutc) + hl * cutc;
+hr = spl1 * (1 - cutc) + hr * cutc;
+PD[pos] = spl0 - hl;
+(PD + SZ)[pos] = spl1 - hr;
+al = PD[(pos - pre) & MASK];
+ar = (PD + SZ)[(pos - pre) & MASK];
+i = 0;
+loop(4,
+  b = AP + i * SZ;
+  d = b[(pos - APL[i]) & MASK];
+  v = al - 0.62 * d;
+  b[pos] = v;
+  al = d + 0.62 * v;
+  b = AP + (i + 4) * SZ;
+  d = b[(pos - APL[i + 4]) & MASK];
+  v = ar - 0.62 * d;
+  b[pos] = v;
+  ar = d + 0.62 * v;
+  i += 1;
+);
+sum = 0;
+i = 0;
+loop(8,
+  m = 6 + 5 * sin(ph * (1 + i * 0.13) + i * 1.7);
+  r = pos - LEN[i] + m;
+  f0 = floor(r);
+  fr = r - f0;
+  b = i * SZ;
+  s = b[f0 & MASK] * (1 - fr) + b[(f0 + 1) & MASK] * fr;
+  s = s * (1 - dampc) + LP[i] * dampc;
+  LP[i] = s;
+  s *= G[i];
+  OUTV[i] = s;
+  sum += s;
+  i += 1;
+);
+sum *= 0.25;
+i = 0;
+loop(8,
+  (i * SZ)[pos] = OUTV[i] - sum + (i & 1 ? ar : al) * 0.35;
+  i += 1;
+);
+ph += 2 * $pi * 0.31 / srate;
+ph > 200 * $pi ? ph -= 200 * $pi;
+pos = (pos + 1) & MASK;
+spl0 = (OUTV[0] - OUTV[2] + OUTV[4] - OUTV[6] + 0.4 * (OUTV[1] + OUTV[5])) * amp;
+spl1 = (OUTV[1] - OUTV[3] + OUTV[5] - OUTV[7] + 0.4 * (OUTV[2] + OUTV[6])) * amp;
